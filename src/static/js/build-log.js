@@ -93,7 +93,7 @@ ready(() => {
 	var openness = true;
 	const classOpened = "d-flex mb-3 lead text-info oi oi-fullscreen-exit";
 	const classClosed = "d-flex mb-3 lead text-info oi oi-fullscreen-enter";
-	const button = generateElements('<div id="phase-folding-button" title="Toggle phase visibility."></div>');
+	const button = generateElements('<div id="phase-folding-button" title="Toggle phase visibility."></div>')[0];
         button.className = classOpened;
         button.addEventListener('click', (e) => {
 	    openness = !openness;
@@ -111,8 +111,8 @@ ready(() => {
 	    if (phaseStartRx.exec(line)) {
 		// Open a <details> tag.
 		const match = phaseStartRx.exec(line);
-                var details = generateElements('<details open></details>'),
-                    summary = generateElements('<summary class="text-info"></summary>');
+                var details = generateElements('<details open></details>')[0],
+                    summary = generateElements('<summary class="text-info"></summary>')[0];
 
                 summary.textContent = match[1];
                 details.append(summary);
@@ -125,7 +125,7 @@ ready(() => {
                 const match = highlight.regexp.exec(line);
                 if (match) {
                     parent.append(line.substring(0, match.index));
-                    var span = generateElements('<span></span>');
+                    var span = generateElements('<span></span>')[0];
                     span.className = highlight.style;
                     span.textContent = match[0];
                     parent.append(span);
