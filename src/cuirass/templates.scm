@@ -135,8 +135,6 @@ system whose names start with " (code "guile-") ":" (br)
           (link (@ (rel "stylesheet")
                    (href "/static/css/bootstrap.min.css")))
           (link (@ (rel "stylesheet")
-                   (href "/static/css/datatables.css")))
-          (link (@ (rel "stylesheet")
                    (href "/static/css/open-iconic-bootstrap.css")))
           (link (@ (rel "stylesheet")
                    (href "/static/css/choices.min.css")))
@@ -148,7 +146,7 @@ system whose names start with " (code "guile-") ":" (br)
           ;; create end script tags.
           (script (@ (src "/static/js/jquery-3.3.1.min.js")) "")
           (script (@ (src "/static/js/bootstrap.min.js")) "")
-          (script (@ (src "/static/js/datatables.min.js")) "")
+          (script (@ (src "/static/js/list.min.js")) "")
           (script (@ (src "/static/js/d3.v6.min.js")) "")
           (script (@ (src "/static/js/choices.min.js")) "")
           (script (@ (src "/static/js/chart.js")) "")
@@ -337,34 +335,71 @@ system whose names start with " (code "guile-") ":" (br)
         (class "table table-sm table-hover"))
      ,@(if (null? specs)
            `((th (@ (scope "col")) "No elements here."))
-           `((thead (tr (th (@ (scope "col")) Name)
-                        (th (@ (scope "col")) Build)
-                        (th (@ (scope "col")) Channels)
-                        (th (@ (scope "col")) Priority)
-                        (th (@ (scope "col")) Systems)
-                        (th (@ (scope "col")) Jobs)
-                        (th (@ (scope "col")) Action)))
+           `((thead (tr (th (@ (scope "col")
+                               (class "column-name"))
+                            (span
+                             (@ (class "sort")
+                                (data-sort "column-name"))
+                             Name))
+                        (th (@ (scope "col")
+                               (class "column-build"))
+                            (span
+                             (@ (class "sort")
+                                (data-sort "column-build"))
+                             Build))
+                        (th (@ (scope "col")
+                               (class "column-channels"))
+                            (span
+                             (@ (class "sort")
+                                (data-sort "column-channels"))
+                             Channels))
+                        (th (@ (scope "col")
+                               (class "column-priority"))
+                            (span
+                             (@ (class "sort")
+                                (data-sort "column-priority"))
+                             Priority))
+                        (th (@ (scope "col")
+                               (class "column-systems"))
+                            (span
+                             (@ (class "sort")
+                                (data-sort "column-systems"))
+                             Systems))
+                        (th (@ (scope "col")
+                               (class "column-jobs")) Jobs)
+                        (th (@ (scope "col")
+                               (class "column-action")) Action)))
              (tbody
+              (@ (class "list"))
               ,@(map
                  (lambda (spec)
                    `(tr
-                     (td (a (@ (href "/jobset/"
-                                     ,(specification-name spec)))
-                            ,(specification-name spec)))
-                     (td ,(match (specification-build spec)
-                            ((? symbol? build)
-                             (symbol->string build))
-                            ((build _ ...)
-                             (symbol->string build))))
-                     (td ,(string-join
-                           (map (lambda (channel)
-                                  (format #f "~a (on ~a)"
-                                          (channel-name channel)
-                                          (channel-branch channel)))
-                                (specification-channels spec)) ", "))
-                     (td ,(number->string
-                           (specification-priority spec)))
                      (td
+                      (@ (class "column-name"))
+                      (a (@ (href "/jobset/"
+                                  ,(specification-name spec)))
+                         ,(specification-name spec)))
+                     (td
+                      (@ (class "column-build"))
+                      ,(match (specification-build spec)
+                         ((? symbol? build)
+                          (symbol->string build))
+                         ((build _ ...)
+                          (symbol->string build))))
+                     (td
+                      (@ (class "column-channels"))
+                      ,(string-join
+                        (map (lambda (channel)
+                               (format #f "~a (on ~a)"
+                                       (channel-name channel)
+                                       (channel-branch channel)))
+                             (specification-channels spec)) ", "))
+                     (td
+                      (@ (class "column-priority"))
+                      ,(number->string
+                        (specification-priority spec)))
+                     (td
+                      (@ (class "column-systems"))
                       ,(let* ((systems (specification-systems spec))
                               (systems*
                                (string-join
@@ -382,6 +417,7 @@ system whose names start with " (code "guile-") ":" (br)
                                 systems))))
                      (td
                       (@
+                       (class "column-jobs")
                        (style "vertical-align: middle"))
                       ,@(let* ((summary
                                 (and=> (spec->latest-eval-ok
@@ -417,6 +453,7 @@ system whose names start with " (code "guile-") ":" (br)
                                   (evaluation-current-status last-eval)))))
                            (else '()))))
                      (td
+                      (@ (class "column-action"))
                       ,@(let* ((name (specification-name spec))
                                (dashboard-name
                                 (string-append "Dashboard " name)))
@@ -1204,13 +1241,39 @@ and BUILD-MAX are global minimal and maximal (stoptime, rowid) pairs."
   (define (table-header)
     `(thead
       (tr
-       (th (@ (scope "col") (class "border-0")) '())
-       (th (@ (scope "col") (class "border-0")) '())
-       (th (@ (scope "col") (class "border-0")) "ID")
-       (th (@ (scope "col") (class "border-0")) "Completion time")
-       (th (@ (scope "col") (class "border-0")) "Job")
-       (th (@ (scope "col") (class "border-0")) "Name")
-       (th (@ (scope "col") (class "border-0")) "System"))))
+       (th (@ (scope "col")
+              (class "border-0 column-log")) '())
+       (th (@ (scope "col")
+              (class "border-0 column-weather")) '())
+       (th (@ (scope "col")
+              (class "border-0 column-id"))
+           (span
+            (@ (class "sort")
+               (data-sort "column-id"))
+            "ID"))
+       (th (@ (scope "col")
+              (class "border-0 column-time"))
+           (span
+            (@ (class "sort")
+               (data-sort "column-time"))
+            "Completion time"))
+       (th (@ (scope "col")
+              (class "border-0 column-job"))
+           (span
+            (@ (class "sort")
+               (data-sort "column-job"))
+            "Job"))
+       (th (@ (scope "col")
+              (class "border-0 column-name"))
+           (span
+            (@ (class "sort")
+               (data-sort "column-name")) "Name"))
+       (th (@ (scope "col")
+              (class "border-0 column-system"))
+           (span
+            (@ (class "sort")
+               (data-sort "column-system"))
+            "System")))))
 
   (define (table-row build)
     (define status
@@ -1220,26 +1283,40 @@ and BUILD-MAX are global minimal and maximal (stoptime, rowid) pairs."
       (build-current-weather build))
 
     `(tr
-      (td (a (@ (class ,(status-class status))
-                (title ,(status-title status))
-                (aria-hidden "true")
-                ,@(if (completed-with-logs? status)
-                      `((href "/build/" ,(build-id build) "/log"))
-                      '()))
+      (td
+       (@ (class "column-log"))
+       (a (@ (class ,(status-class status))
+             (title ,(status-title status))
+             (aria-hidden "true")
+             ,@(if (completed-with-logs? status)
+                   `((href "/build/" ,(build-id build) "/log"))
+                   '()))
+          ""))
+      (td
+       (@ (class "column-weather"))
+       (span (@ (class ,(weather-class weather))
+                (title ,(weather-title weather))
+                (aria-hidden "true"))
              ""))
-      (td (span (@ (class ,(weather-class weather))
-                   (title ,(weather-title weather))
-                   (aria-hidden "true"))
-                ""))
-      (th (@ (scope "row"))
-          (a (@ (href "/build/" ,(build-id build) "/details"))
-             ,(build-id build)))
-      (td ,(if (completed? status)
-               (time->string (build-completion-time build))
-               "—"))
-      (td ,(build-job-name build))
-      (td ,(build-nix-name build))
-      (td ,(build-system build))))
+      (th
+       (@ (scope "row")
+          (class "column-id"))
+       (a (@ (href "/build/" ,(build-id build) "/details"))
+          ,(build-id build)))
+      (td
+       (@ (class "column-time"))
+       ,(if (completed? status)
+            (time->string (build-completion-time build))
+            "—"))
+      (td
+       (@ (class "column-job"))
+       ,(build-job-name build))
+      (td
+       (@ (class "column-name"))
+       ,(build-nix-name build))
+      (td
+       (@ (class "column-system"))
+       ,(build-system build))))
 
   (define (page-boundary-build-id build)
     (match build
@@ -1282,7 +1359,9 @@ and BUILD-MAX are global minimal and maximal (stoptime, rowid) pairs."
      ,@(if (null? builds)
            `((th (@ (scope "col") (class "border-0")) "No elements here."))
            `(,(table-header)
-             (tbody ,@(map table-row builds)))))
+             (tbody
+              (@ (class "list"))
+              ,@(map table-row builds)))))
     ,(if (null? builds)
          (pagination "" "" "" "")
          (let* ((build-time-ids (map (lambda (build)
@@ -2318,10 +2397,11 @@ https://www.gnu.org/software/librejs/free-your-javascript.html."
   '((table
      (@ (id "jslicense-labels1"))
      (tr
-      (td (a (@ (href "/static/js/datatables.min.js")) "datatables.min.js"))
-      (td (a (@ (href "https://datatables.net/license/mit")) "Expat"))
-      (td (a (@ (href "https://cdn.datatables.net/1.10.24/js/dataTables.bootstrap.js"))
-             "dataTables.bootstrap.js")))
+      (td (a (@ (href "/static/js/list.min.js")) "list.min.js"))
+      (td (a (@ (href "https://raw.githubusercontent.com/javve/list.js/v2.3.0/LICENSE"))
+             "Expat"))
+      (td (a (@ (href "https://github.com/javve/list.js/blob/master/dist/list.js"))
+             "list.js")))
      (tr
       (td (a (@ (href "/static/js/d3.v6.min.js")) "d3.v6.min.js"))
       (td (a (@ (href "https://raw.githubusercontent.com/d3/d3/main/LICENSE"))

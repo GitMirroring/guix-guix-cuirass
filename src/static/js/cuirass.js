@@ -36,23 +36,20 @@ var ready = (callback) => {
 
 ready(() => {
     /* Specifications page. */
-    var default_opts = {
-        paging: false,
-        searching: false,
-        info: false,
-        order: [],
-    };
     var spec_table = document.querySelector('#spec-table');
     if ((spec_table !== null) &&
         (spec_table.querySelectorAll('th').length > 1)) {
-        new DataTable('#spec-table', {
-            ...default_opts,
-            /* Do not sort the 'Action' column. */
-            columnDefs: [
-                { orderable: false, targets: 5 },
-                { orderable: false, targets: 6 }
-            ],
-        });
+      var dt_spec = new List('spec-table', {
+        valueNames: [
+          'column-name',
+          'column-build',
+          'column-channels',
+          'column-priority',
+          'column-systems',
+          'column-jobs',
+          'column-action'
+        ]
+      });
     }
 
     var job_toggle = document.querySelector('.job-toggle');
@@ -70,14 +67,17 @@ ready(() => {
     var eval_table = document.querySelector('#eval-table');
     if ((eval_table !== null) &&
         (eval_table.querySelectorAll('th').length > 1)) {
-        new DataTable('#eval-table', {
-            ...default_opts,
-            columnDefs: [
-                { orderable: false, targets: 0 },
-                { orderable: false, targets: 1 },
-                { orderable: false, targets: 8 }
-            ],
-        });
+      var dt_eval = new List('eval-table', {
+        valueNames: [
+          'column-log',
+          'column-weather',
+          'column-id',
+          'column-time',
+          'column-job',
+          'column-name',
+          'column-system'
+        ]
+      });
     }
 
     (function(){

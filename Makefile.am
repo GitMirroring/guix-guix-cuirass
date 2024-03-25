@@ -113,7 +113,6 @@ dist_css_DATA =					\
   src/static/css/choices.min.css		\
   src/static/css/cuirass.css			\
   src/static/css/bootstrap.min.css		\
-  src/static/css/datatables.css			\
   src/static/css/open-iconic-bootstrap.css
 dist_fonts_DATA =				\
   src/static/fonts/open-iconic.eot		\
@@ -134,7 +133,7 @@ dist_js_DATA =					\
   src/static/js/chart.js                        \
   src/static/js/choices.min.js                  \
   src/static/js/d3.v6.min.js	                \
-  src/static/js/datatables.min.js               \
+  src/static/js/list.min.js                     \
   src/static/js/jquery-3.3.1.min.js
 
 dist_systemdservice_DATA =			\
@@ -144,7 +143,7 @@ src/static/js/choices.min.js: src/static/js/choices.js
 	esbuild $< --minify --outfile=$@
 src/static/js/d3.v6.min.js: src/static/js/d3.v6.js
 	esbuild $< --minify --outfile=$@
-src/static/js/datatables.min.js: src/static/js/datatables.js
+src/static/js/list.min.js: src/static/js/list.js
 	esbuild $< --minify --outfile=$@
 
 TEST_EXTENSIONS = .scm .sh

@@ -101,3 +101,42 @@ div.tooltip {
 .eval-nav  {
     display: inline-block;
 }
+
+thead {
+    line-height: 2rem;
+}
+
+th .sort {
+    position: relative;
+    display: inline-block;
+    white-space: nowrap;
+    padding-right: 1.5rem;
+}
+th .sort::after {
+    content: "▲";
+    position: absolute;
+    top: -0.3rem;
+    right: 0;
+    opacity: 0.2;
+    font-size: smaller;
+}
+th .sort::before {
+    content: "▼";
+    position: absolute;
+    top: 0.3rem;
+    right: 0;
+    opacity: 0.2;
+    font-size: smaller;
+}
+th .sort.asc::before {
+    opacity: 0.2;
+}
+th .sort.asc::after {
+    opacity: 0.8;
+}
+th .sort.desc::before {
+    opacity: 0.8;
+}
+th .sort.desc::after {
+    opacity: 0.2;
+}

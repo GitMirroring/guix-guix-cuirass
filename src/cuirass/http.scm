@@ -80,7 +80,6 @@
 (define %file-white-list
   '("css/bootstrap.min.css"
     "css/choices.min.css"
-    "css/datatables.css"
     "css/cuirass.css"
     "css/open-iconic-bootstrap.css"
     "fonts/open-iconic.otf"
@@ -91,8 +90,8 @@
     "js/cuirass.js"
     "js/build-log.js"
     "js/d3.v6.min.js"
-    "js/datatables.min.js"
     "js/jquery-3.3.1.min.js"
+    "js/list.min.js"
     "js/bootstrap.min.js"
     "js/choices.min.js"))
 
