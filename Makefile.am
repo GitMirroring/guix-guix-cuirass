@@ -112,7 +112,6 @@ dist_sql_DATA = 				\
 dist_css_DATA =					\
   src/static/css/choices.min.css		\
   src/static/css/cuirass.css			\
-  src/static/css/bootstrap.min.css		\
   src/static/css/open-iconic-bootstrap.css
 dist_fonts_DATA =				\
   src/static/fonts/open-iconic.eot		\
@@ -127,15 +126,12 @@ dist_images_DATA =				\
   src/static/images/guix.png			\
   src/static/images/icon.png
 dist_js_DATA =					\
-  src/static/js/bootstrap.min.js	        \
   src/static/js/build-log.js		        \
   src/static/js/cuirass.js                      \
   src/static/js/chart.js                        \
   src/static/js/choices.min.js                  \
   src/static/js/d3.v6.min.js	                \
-  src/static/js/list.min.js                     \
-  src/static/js/jquery-3.3.1.min.js             \
-  src/static/js/popper.min.js
+  src/static/js/list.min.js
 
 dist_systemdservice_DATA =			\
   etc/cuirass-remote-worker.service

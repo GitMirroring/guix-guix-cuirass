@@ -1,7 +1,7 @@
 ;;; templates.scm -- HTTP API
 ;;; Copyright © 2018 Tatiana Sholokhova <tanja201396@gmail.com>
 ;;; Copyright © 2018-2021, 2023-2024 Ludovic Courtès <ludo@gnu.org>
-;;; Copyright © 2019, 2020 Ricardo Wurmus <rekado@elephly.net>
+;;; Copyright © 2019, 2020, 2024 Ricardo Wurmus <rekado@elephly.net>
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
@@ -144,9 +144,6 @@ system whose names start with " (code "guile-") ":" (br)
                    (href "/static/images/icon.png")))
           ;; The empty strings are mandatory to force the SXML parser to
           ;; create end script tags.
-          (script (@ (src "/static/js/jquery-3.3.1.min.js")) "")
-          (script (@ (src "/static/js/popper.min.js")) "")
-          (script (@ (src "/static/js/bootstrap.min.js")) "")
           (script (@ (src "/static/js/list.min.js")) "")
           (script (@ (src "/static/js/d3.v6.min.js")) "")
           (script (@ (src "/static/js/choices.min.js")) "")
@@ -2404,11 +2401,6 @@ https://www.gnu.org/software/librejs/free-your-javascript.html."
       (td (a (@ (href "https://github.com/javve/list.js/blob/master/dist/list.js"))
              "list.js")))
      (tr
-      (td (a (@ (href "/static/js/popper.min.js")) "popper.min.js"))
-      (td (a (@ (href "https://github.com/popperjs/popper-core/blob/master/LICENSE.md"))
-             "Expat"))
-      (td (a (@ (href "/static/js/popper.min.js")) "popper.js") ))
-     (tr
       (td (a (@ (href "/static/js/d3.v6.min.js")) "d3.v6.min.js"))
       (td (a (@ (href "https://raw.githubusercontent.com/d3/d3/main/LICENSE"))
              "BSD-3-Clause"))
@@ -2425,10 +2417,4 @@ https://www.gnu.org/software/librejs/free-your-javascript.html."
       (td (a (@ (href "https://github.com/chartjs/Chart.js/blob/master/LICENSE.md"))
              "Expat"))
       (td (a (@ (href "https://github.com/chartjs/Chart.js/releases/tag/v2.9.3"))
-             "Chart.js")))
-     (tr
-      (td (a (@ (href "/static/js/bootstrap.min.js")) "bootstrap.min.js"))
-      (td (a (@ (href "https://github.com/twbs/bootstrap/blob/master/LICENSE"))
-             "Expat"))
-      (td (a (@ (href "https://github.com/twbs/bootstrap/releases/download/v4.2.1/bootstrap-4.2.1-dist.zip"))
-             "bootstrap.js"))))))
+             "Chart.js"))))))

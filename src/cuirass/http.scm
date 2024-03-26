@@ -4,7 +4,7 @@
 ;;; Copyright © 2018-2020, 2023-2024 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;; Copyright © 2018 Tatiana Sholokhova <tanja201396@gmail.com>
-;;; Copyright © 2019, 2020 Ricardo Wurmus <rekado@elephly.net>
+;;; Copyright © 2019, 2020, 2024 Ricardo Wurmus <rekado@elephly.net>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -78,8 +78,7 @@
     ("html" . (text/html))))
 
 (define %file-white-list
-  '("css/bootstrap.min.css"
-    "css/choices.min.css"
+  '("css/choices.min.css"
     "css/cuirass.css"
     "css/open-iconic-bootstrap.css"
     "fonts/open-iconic.otf"
@@ -90,10 +89,7 @@
     "js/cuirass.js"
     "js/build-log.js"
     "js/d3.v6.min.js"
-    "js/jquery-3.3.1.min.js"
     "js/list.min.js"
-    "js/popper.min.js"
-    "js/bootstrap.min.js"
     "js/choices.min.js"))
 
 (define (build->hydra-build build)
