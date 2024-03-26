@@ -134,7 +134,8 @@ dist_js_DATA =					\
   src/static/js/choices.min.js                  \
   src/static/js/d3.v6.min.js	                \
   src/static/js/list.min.js                     \
-  src/static/js/jquery-3.3.1.min.js
+  src/static/js/jquery-3.3.1.min.js             \
+  src/static/js/popper.min.js
 
 dist_systemdservice_DATA =			\
   etc/cuirass-remote-worker.service

@@ -145,6 +145,7 @@ system whose names start with " (code "guile-") ":" (br)
           ;; The empty strings are mandatory to force the SXML parser to
           ;; create end script tags.
           (script (@ (src "/static/js/jquery-3.3.1.min.js")) "")
+          (script (@ (src "/static/js/popper.min.js")) "")
           (script (@ (src "/static/js/bootstrap.min.js")) "")
           (script (@ (src "/static/js/list.min.js")) "")
           (script (@ (src "/static/js/d3.v6.min.js")) "")
@@ -2402,6 +2403,11 @@ https://www.gnu.org/software/librejs/free-your-javascript.html."
              "Expat"))
       (td (a (@ (href "https://github.com/javve/list.js/blob/master/dist/list.js"))
              "list.js")))
+     (tr
+      (td (a (@ (href "/static/js/popper.min.js")) "popper.min.js"))
+      (td (a (@ (href "https://github.com/popperjs/popper-core/blob/master/LICENSE.md"))
+             "Expat"))
+      (td (a (@ (href "/static/js/popper.min.js")) "popper.js") ))
      (tr
       (td (a (@ (href "/static/js/d3.v6.min.js")) "d3.v6.min.js"))
       (td (a (@ (href "https://raw.githubusercontent.com/d3/d3/main/LICENSE"))
