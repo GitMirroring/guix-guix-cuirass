@@ -102,7 +102,7 @@ ready(() => {
         var dependencies = document.querySelector('.dependencies'),
             collapse_dep_btn = document.querySelector('#collapse-dep-btn');
 
-        if (dependencies !== null) {
+        if ((dependencies !== null) && (collapse_dep_btn !== null)) {
             // TODO: replace collapse with details/summary
             dependencies.collapse({ toggle: false });
             dependencies.addEventListener('hide.bs.collapse', (e) =>
