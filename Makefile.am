@@ -112,7 +112,8 @@ dist_sql_DATA = 				\
 dist_css_DATA =					\
   src/static/css/choices.min.css		\
   src/static/css/cuirass.css			\
-  src/static/css/open-iconic-bootstrap.css
+  src/static/css/open-iconic-bootstrap.css      \
+  src/static/css/pico.css
 dist_fonts_DATA =				\
   src/static/fonts/open-iconic.eot		\
   src/static/fonts/open-iconic.otf		\

@@ -78,7 +78,8 @@
     ("html" . (text/html))))
 
 (define %file-white-list
-  '("css/choices.min.css"
+  '("css/pico.css"
+    "css/choices.min.css"
     "css/cuirass.css"
     "css/open-iconic-bootstrap.css"
     "fonts/open-iconic.otf"
