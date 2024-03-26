@@ -96,11 +96,14 @@ ready(() => {
 	const button = generateElements('<div id="phase-folding-button" title="Toggle phase visibility."></div>')[0];
         button.className = classOpened;
         button.addEventListener('click', (e) => {
-	    openness = !openness;
-	    document.querySelectorAll("details").forEach((item) =>
-		item.setAttribute('open', openness));
-	    console.log("button", e.target);
-	    e.target.setAttribute("class", openness ? classOpened : classClosed);
+	  openness = !openness;
+	  document.querySelectorAll("details").forEach((item) => {
+            if (openness) {
+	      item.setAttribute('open', openness);
+            } else
+              item.removeAttribute('open');
+          });
+	  e.target.setAttribute("class", openness ? classOpened : classClosed);
 	});
         build_log.prepend(button);
 
