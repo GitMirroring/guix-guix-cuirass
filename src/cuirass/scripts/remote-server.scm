@@ -52,6 +52,7 @@
   #:use-module (srfi srfi-37)
   #:use-module (srfi srfi-71)
   #:use-module (ice-9 atomic)
+  #:use-module (ice-9 format)
   #:use-module ((ice-9 ftw) #:select (scandir))
   #:use-module (ice-9 match)
   #:use-module ((ice-9 threads)
@@ -426,91 +427,96 @@ FETCH-WORKER to download the build's output(s)."
     ;; Do not use the built-in zmq-proxy as we want to edit the envelope of
     ;; frontend messages before forwarding them to the backend.
     (let loop ()
-      (let* ((command sender sender-address
-                      (receive-message build-socket #:router? #t))
-             (reply-worker (lambda (message)
-                             (send-message build-socket message
-                                           #:recipient sender))))
-        (match command
-          (`(build-succeeded (drv ,drv) ,_ ,...)
-           (log-debug "fetching required for ~a (success)" drv)
-           (put-message fetch-worker command)
-           #t)
-          (`(build-failed (drv ,drv) ,_ ,...)
-           (log-debug "fetching required for ~a (fail)" drv)
-           (put-message fetch-worker command)
-           #t)
-          (`(worker-ready ,worker)
-           (update-worker! worker))
-          (`(worker-request-info)
-           (catch 'zmq-error
-             (lambda ()
-               (reply-worker
-                (server-info-message sender-address
-                                     (%log-port) (%publish-port))))
-             (const #f)))
-          (`(worker-request-work ,name)
-           (let ((worker (db-get-worker name)))
-             (when worker
-               (log-debug "~a (~a): request work."
-                          (worker-address worker)
-                          (worker-name worker)))
-             (let ((build (pop-build name)))
-               (if build
-                   (let ((derivation (build-derivation build))
-                         (priority (build-priority build))
-                         (timeout (build-timeout build))
-                         (max-silent (build-max-silent-time build)))
-                     (when worker
-                       (log-debug "~a (~a): build ~a submitted."
-                                  (worker-address worker)
-                                  (worker-name worker)
-                                  derivation))
-                     (db-update-build-worker! derivation name)
-                     (db-update-build-status! derivation (build-status submitted))
-                     (catch 'zmq-error
-                       (lambda ()
-                         (reply-worker
-                          (build-request-message derivation
-                                                 #:priority priority
-                                                 #:timeout timeout
-                                                 #:max-silent max-silent
-                                                 #:system (build-system
-                                                            build))))
-                       (lambda (key errno message . _)
-                         (log-error "while submitting ~a to ~a (~a): ~a"
-                                    derivation
-                                    (worker-name worker)
+      (guard (c ((invalid-message-error? c)
+                 (log-error "received an invalid message from ~a:~{ ~a~}"
+                            (invalid-message-sender-address c)
+                            (map zmq-message-size
+                                 (invalid-message-parts c)))))
+        (let* ((command sender sender-address
+                        (receive-message build-socket #:router? #t))
+               (reply-worker (lambda (message)
+                               (send-message build-socket message
+                                             #:recipient sender))))
+          (match command
+            (`(build-succeeded (drv ,drv) ,_ ,...)
+             (log-debug "fetching required for ~a (success)" drv)
+             (put-message fetch-worker command)
+             #t)
+            (`(build-failed (drv ,drv) ,_ ,...)
+             (log-debug "fetching required for ~a (fail)" drv)
+             (put-message fetch-worker command)
+             #t)
+            (`(worker-ready ,worker)
+             (update-worker! worker))
+            (`(worker-request-info)
+             (catch 'zmq-error
+               (lambda ()
+                 (reply-worker
+                  (server-info-message sender-address
+                                       (%log-port) (%publish-port))))
+               (const #f)))
+            (`(worker-request-work ,name)
+             (let ((worker (db-get-worker name)))
+               (when worker
+                 (log-debug "~a (~a): request work."
+                            (worker-address worker)
+                            (worker-name worker)))
+               (let ((build (pop-build name)))
+                 (if build
+                     (let ((derivation (build-derivation build))
+                           (priority (build-priority build))
+                           (timeout (build-timeout build))
+                           (max-silent (build-max-silent-time build)))
+                       (when worker
+                         (log-debug "~a (~a): build ~a submitted."
                                     (worker-address worker)
-                                    message)
-                         (db-update-build-status! derivation
-                                                  (build-status scheduled)))))
-                   (begin
-                     (when worker
-                       (log-debug "~a (~a): no available build."
-                                  (worker-address worker)
-                                  (worker-name worker)))
-                     (catch 'zmq-error
-                       (lambda ()
-                         (reply-worker (no-build-message)))
-                       (const #f)))))))
-          (`(worker-ping ,worker)
-           (update-worker! worker))
-          (`(build-started (drv ,drv) (worker ,name))
-           (let ((log-file (log-path (%cache-directory) drv))
-                 (worker (db-get-worker name)))
-             (when worker
-               (log-info "~a (~a): build started: '~a'."
-                         (worker-address worker)
-                         (worker-name worker)
-                         drv))
-             (db-update-build-worker! drv name)
-             (db-update-build-status! drv (build-status started)
-                                      #:log-file log-file)))
-          (_
-           (log-warning "ignoring unrecognized message: ~s" command)))
+                                    (worker-name worker)
+                                    derivation))
+                       (db-update-build-worker! derivation name)
+                       (db-update-build-status! derivation (build-status submitted))
+                       (catch 'zmq-error
+                         (lambda ()
+                           (reply-worker
+                            (build-request-message derivation
+                                                   #:priority priority
+                                                   #:timeout timeout
+                                                   #:max-silent max-silent
+                                                   #:system (build-system
+                                                              build))))
+                         (lambda (key errno message . _)
+                           (log-error "while submitting ~a to ~a (~a): ~a"
+                                      derivation
+                                      (worker-name worker)
+                                      (worker-address worker)
+                                      message)
+                           (db-update-build-status! derivation
+                                                    (build-status scheduled)))))
+                     (begin
+                       (when worker
+                         (log-debug "~a (~a): no available build."
+                                    (worker-address worker)
+                                    (worker-name worker)))
+                       (catch 'zmq-error
+                         (lambda ()
+                           (reply-worker (no-build-message)))
+                         (const #f)))))))
+            (`(worker-ping ,worker)
+             (update-worker! worker))
+            (`(build-started (drv ,drv) (worker ,name))
+             (let ((log-file (log-path (%cache-directory) drv))
+                   (worker (db-get-worker name)))
+               (when worker
+                 (log-info "~a (~a): build started: '~a'."
+                           (worker-address worker)
+                           (worker-name worker)
+                           drv))
+               (db-update-build-worker! drv name)
+               (db-update-build-status! drv (build-status started)
+                                        #:log-file log-file)))
+            (_
+             (log-warning "ignoring unrecognized message: ~s" command)))))
 
-        (loop)))))
+      (loop))))
 
 
 ;;;

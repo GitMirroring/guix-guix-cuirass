@@ -1,6 +1,6 @@
 ;;; remote.scm -- Build on remote machines.
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2023-2024 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -37,6 +37,8 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (srfi srfi-26)
+  #:use-module (srfi srfi-34)
+  #:use-module (srfi srfi-35)
   #:use-module (ice-9 match)
   #:use-module (ice-9 rdelim)
   #:use-module (ice-9 suspendable-ports)
@@ -86,6 +88,10 @@
 
             send-message
             receive-message
+
+            invalid-message-error?
+            invalid-message-parts
+            invalid-message-sender-address
 
             remote-server-service-type))
 
@@ -436,13 +442,22 @@ the message."
                  (hashq-remove! table socket)
                  (zmq-socket->port socket)))))))))
 
+;; Error raised when receiving a malformed message.
+(define-condition-type &invalid-message-error &error
+  invalid-message-error?
+  (message-parts  invalid-message-parts)
+  (sender-address invalid-message-sender-address))
+
 (define* (receive-message socket #:key router?)
   "Read an sexp from SOCKET, a ZMQ socket, and return it.  Return the
 unspecified value when reading a message without payload.
 
 When ROUTER? is true, assume messages received start with a routing
 prefix (the identity of the peer, as a bytevector), and return three values:
-the payload, the peer's identity (a bytevector), and the peer address."
+the payload, the peer's identity (a bytevector), and the peer address.
+
+Raise to '&invalid-message-error' when receiving a message with unexpected
+parts."
   (let ((port (zmq-socket->port socket)))
     (let wait ()
       ;; Events are edge-triggered so before waiting, check whether there are
@@ -473,13 +488,24 @@ the payload, the peer's identity (a bytevector), and the peer address."
         ((sender (and message (= zmq-message-size 0)))
          (values *unspecified*
                  (bytevector-copy (zmq-message-content sender))
-                 (zmq-message-gets message "Peer-Address"))))
+                 (zmq-message-gets message "Peer-Address")))
+        (lst
+         (let ((address (any (lambda (message)
+                               (false-if-exception
+                                (zmq-message-gets message "Peer-Address")))
+                             lst)))
+           (raise (condition
+                   (&invalid-message-error (message-parts lst)
+                                           (sender-address address)))))))
       (match (zmq-get-msg-parts-bytevector socket '())
         ((#vu8() data)
          (call-with-input-string (bv->string data)
            read))
         ((#vu8())
-         *unspecified*))))
+         *unspecified*)
+        (lst
+         (raise (condition
+                 (&invalid-message-error (message-parts lst))))))))
 
 ;; ZMQ Messages.
 (define* (build-request-message drv

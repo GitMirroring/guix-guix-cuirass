@@ -35,6 +35,9 @@
              (avahi)
              (avahi client)
              (squee)
+             (simple-zmq)
+             (rnrs bytevectors)
+             (ice-9 binary-ports)
              (srfi srfi-34)
              (srfi srfi-64)
              (ice-9 match)
@@ -179,6 +182,19 @@
     (begin
       (start-server)
       #t))
+
+  (test-assert "send zmq garbage on the wire"
+    ;; 'cuirass remote-server' should be able to recover when it receives
+    ;; something that's a valid zmq message but has an unexpected number of
+    ;; parts.  See <https://issues.guix.gnu.org/67629>.
+    (let* ((context (zmq-create-context))
+           (socket (zmq-create-socket context ZMQ_DEALER)))
+      (zmq-connect socket "tcp://127.0.0.1:5555")
+      (zmq-send-msg-parts-bytevector socket
+                                     (list #vu8(0 77 77 77 77)
+                                           #vu8(4 5 6 7 8)
+                                           #vu8(4 5 6 7 8)))
+      (zmq-close-socket socket)))
 
   (test-assert "remote-worker"
     (begin
