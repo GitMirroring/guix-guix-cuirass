@@ -924,7 +924,7 @@ the existing SPEC otherwise."
     ,@(if (null? history)
           '()
           `((div (@ (class "lead mr-auto"))
-                 "Build history")
+                 "Previous builds")
             (table
              (@ (class "table table-sm table-hover table-striped"))
              (thead
