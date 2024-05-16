@@ -20,7 +20,7 @@
              (cuirass metrics)
              (cuirass utils)
              (tests common)
-             ((guix utils) #:select (call-with-temporary-output-file))
+             ((guix build utils) #:select (call-with-temporary-output-file))
              (squee)
              (srfi srfi-64))
 

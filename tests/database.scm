@@ -30,7 +30,7 @@
              ((cuirass logging) #:select (current-logging-level))
              (tests common)
              (guix channels)
-             ((guix utils) #:select (call-with-temporary-output-file))
+             ((guix build utils) #:select (call-with-temporary-output-file))
              (rnrs io ports)
              (squee)
              (fibers)
