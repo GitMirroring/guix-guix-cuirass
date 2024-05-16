@@ -39,9 +39,9 @@
                           store-protocol-error?
                           store-protocol-error-message))
   #:use-module (guix ui)
-  #:use-module ((guix utils)
-                #:select (cache-directory call-with-temporary-output-file))
-  #:use-module ((guix build utils) #:select (mkdir-p))
+  #:use-module ((guix utils) #:select (cache-directory))
+  #:use-module ((guix build utils) #:select (mkdir-p
+                                             call-with-temporary-output-file))
   #:autoload   (guix build download) (url-fetch)
   #:autoload   (gcrypt pk-crypto) (read-file-sexp)
   #:use-module (simple-zmq)
