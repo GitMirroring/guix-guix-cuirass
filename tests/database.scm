@@ -1,7 +1,7 @@
 ;;;; database.scm - tests for (cuirass database) module
 ;;;
 ;;; Copyright © 2016 Mathieu Lirzin <mthl@gnu.org>
-;;; Copyright © 2018, 2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2018, 2023-2024 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
 ;;;
@@ -995,6 +995,24 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
               (map build-derivation
                    (list (db-get-previous-successful-build last)
                          (db-get-first-build-failure last))))))))
+
+  (test-equal "db-register-builds, canceled build is rescheduled"
+    (build-status scheduled)
+    (with-fibers
+     (let ((drv "/test-cancellation.drv"))
+       (db-register-builds
+        (list (make-dummy-build drv 2 #:job-name "test-cancellation"))
+        (db-get-specification "guix"))
+
+       (db-update-build-status! drv (build-status canceled))
+
+       ;; Registering the same derivation for a new evaluation should cause
+       ;; the build to switch from "canceled" to "submitted".
+       (db-register-builds
+        (list (make-dummy-build drv 4 #:job-name "test-cancellation"))
+        (db-get-specification "guix"))
+
+       (build-current-status (db-get-build drv)))))
 
   (test-assert "db-close"
     (begin

@@ -1129,18 +1129,30 @@ WHERE Builds.status = " (build-status scheduled)
 " GROUP BY Builds.id) AS deps WHERE deps.id = Builds.id")))
 
 (define (db-register-builds builds specification)
-  (define (new-outputs? outputs)
-    (find (negate (compose db-get-output output-item))
-          outputs))
+  (define (previous-build outputs)
+    ;; Return the previous build producing OUTPUTS or #f if there is none.
+    (and=> (any (compose db-get-output output-item)
+                outputs)
+           (lambda (output)
+             (db-get-build (output-derivation output)))))
 
   (define (build-priority priority)
     (let ((spec-priority (specification-priority specification)))
       (+ (* spec-priority 10) priority)))
 
   (define (register build)
-    (let ((result (and (new-outputs? (build-outputs build))
-                       (and=> (db-add-build build)
-                              (cut set-build-id build <>)))))
+    (let* ((previous (previous-build (build-outputs build)))
+           (result (and (not previous)
+                        (and=> (db-add-build build)
+                               (cut set-build-id build <>)))))
+
+      (when previous
+        ;; If PREVIOUS is marked as canceled, reschedule it.
+        (with-db-connection db
+          (exec-query/bind db "\
+UPDATE Builds SET status = " (build-status scheduled)
+" WHERE id = " (build-id previous)
+" AND status = " (build-status canceled) ";")))
 
       ;; Always register JOB inside the Jobs table.  If there are new outputs,
       ;; JOB will refer to the newly created build.  Otherwise, it will refer
