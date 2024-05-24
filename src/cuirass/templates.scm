@@ -771,8 +771,7 @@ the existing SPEC otherwise."
                      (role "menu"))
                   (li (@ (role "menuitem"))
                       (a (@ (class "dropdown-item")
-                            (href "/admin/build/"
-                                  ,(build-id build) "/restart"))
+                            (href "/build/" ,(build-id build) "/restart"))
                          " Restart")))))
     (table
      (@ (class "table table-sm table-hover"))

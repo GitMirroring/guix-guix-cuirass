@@ -1,6 +1,6 @@
 ;;; http.scm -- tests for (cuirass http) module
 ;;; Copyright © 2016 Mathieu Lirzin <mthl@gnu.org>
-;;; Copyright © 2017, 2018, 2019, 2020, 2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2017-2020, 2023-2024 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2017, 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;;
@@ -135,6 +135,22 @@
                            (item "/gnu/store/fake-2.0")
                            (derivation derivation))))
                    (creation-time 1501347493)))
+           (build3
+            (build (derivation "/gnu/store/fake3.drv")
+                   (evaluation-id 2)
+                   (specification-name "guix")
+                   (job-name "fake-job")
+                   (system "x86_64-linux")
+                   (nix-name "fake-3.0")
+                   (log "unused so far")
+                   (status (build-status failed)) ;failed!
+                   (outputs
+                    (list (output
+                           (item "/gnu/store/fake-3.0")
+                           (derivation derivation))))
+                   (creation-time 1501347493)
+                   (start-time creation-time)
+                   (completion-time (+ start-time 100))))
            (spec
             (specification
              (name "guix")
@@ -174,7 +190,8 @@
       (db-add-evaluation "guix" checkouts2
                          #:timestamp 1501347493)
       (db-add-build build1)
-      (db-add-build build2)))
+      (db-add-build build2)
+      (db-add-build build3)))
 
   (test-assert "/specifications"
     (match (call-with-input-string
@@ -186,13 +203,33 @@
 
   (test-assert "/build/1"
     (lset= equal?
-     (call-with-input-string
-         (utf8->string
-          (http-get-body (test-cuirass-uri "/build/1")))
-       json->scm)
-     (call-with-input-string
-         (scm->json-string build-query-result)
-       json->scm)))
+           (call-with-input-string
+               (utf8->string
+                (http-get-body (test-cuirass-uri "/build/1")))
+             json->scm)
+           (call-with-input-string
+               (scm->json-string build-query-result)
+             json->scm)))
+
+  (test-equal "/build/1/restart redirects to /admin"
+    (list 302 "/admin/build/1/restart" (build-status succeeded))
+
+    ;; This is a successful build so /build/1/restart redirects to /admin
+    ;; without doing anything.
+    (let ((response (http-get (test-cuirass-uri "/build/1/restart"))))
+      (list (response-code response)
+            (uri-path (response-location response))
+            (build-current-status (db-get-build 1)))))
+
+  (test-equal "/build/3/restart is unprivileged (failed build)"
+    (list 302 "/build/3/details" (build-status scheduled))
+
+    ;; This is a short and failed build so /build/3/restart actually
+    ;; reschedules it.
+    (let ((response (http-get (test-cuirass-uri "/build/3/restart"))))
+      (list (response-code response)
+            (uri-path (response-location response))
+            (build-current-status (db-get-build 3)))))
 
   (test-equal "/build/42"
     404
@@ -249,14 +286,17 @@
        "/api/latestbuilds?nr&jobset=gnu"))))
 
   (test-equal "/api/queue?nr=100"
-    `("fake-2.0" ,(build-status scheduled))
+    `(("fake-2.0" ,(build-status scheduled))
+      ("fake-3.0" ,(build-status scheduled)))
     (match (json-string->scm
             (utf8->string
              (http-get-body
               (test-cuirass-uri "/api/queue?nr=100"))))
-      (#(dictionary)
-       (list (assoc-ref dictionary "nixname")
-             (assoc-ref dictionary "buildstatus")))))
+      (#(first second)
+       (list (list (assoc-ref first "nixname")
+                   (assoc-ref first "buildstatus"))
+             (list (assoc-ref second "nixname")
+                   (assoc-ref second "buildstatus"))))))
 
   (test-equal "/api/evaluations?nr=1"
     (json-string->scm

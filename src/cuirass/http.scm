@@ -526,6 +526,13 @@ passed, only display JOBS targeting this SYSTEM."
       (string-append (%static-directory) "/images/" name)
     get-string-all))
 
+(define (allow-unprivileged-build-restart? build)
+  "Return true if BUILD can be restarted even without \"admin
+privileges\"--i.e., without going through a /admin URL."
+  (and (= (build-status failed) (build-current-status build))
+       (< (- (build-completion-time build) (build-start-time build))
+          3600)))
+
 
 ;;;
 ;;; Web server.
@@ -882,6 +889,33 @@ passed, only display JOBS targeting this SYSTEM."
                  . ,(string-append "/build/" (number->string id)
                                    "/details"))))))
            (respond-not-found (uri->string (request-uri request))))))
+    (('GET "build" (= string->number (? integer? id)) "restart")
+     (match (db-get-build id)
+       (#f
+        (respond-not-found (uri->string (request-uri request))))
+       (build
+        ;; Restart BUILD right away if allowed, otherwise redirect to
+        ;; /admin/build/ID/restart.
+        (if (allow-unprivileged-build-restart? build)
+            (begin
+              (db-restart-build! id)
+              (respond
+               (build-response
+                #:code 302
+                #:headers `((location . ,(string->uri-reference
+                                          (string-append "/build/"
+                                                         (number->string id)
+                                                         "/details")))))
+               #:body "Restarting build."))
+            (respond
+             (build-response
+              #:code 302
+              #:headers `((location . ,(string->uri-reference
+                                        (string-append "/admin/build/"
+                                                       (number->string id)
+                                                       "/restart")))))
+             #:body "This operation requires admin rights.")))))
+
     (('GET "output" id)
      (let ((output (db-get-output
                     (string-append (%store-prefix) "/" id))))
