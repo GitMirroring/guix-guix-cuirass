@@ -1130,14 +1130,8 @@ WHERE Builds.status = " (build-status scheduled)
 
 (define (db-register-builds builds specification)
   (define (new-outputs? outputs)
-    (let ((new-outputs
-           (filter-map (lambda (output)
-                         (let ((drv (db-get-output
-                                     (output-item output))))
-                           (and (not drv)
-                                (output-item output))))
-                       outputs)))
-      (not (null? new-outputs))))
+    (find (negate (compose db-get-output output-item))
+          outputs))
 
   (define (build-priority priority)
     (let ((spec-priority (specification-priority specification)))
