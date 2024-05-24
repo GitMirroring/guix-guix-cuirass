@@ -1102,10 +1102,14 @@ NAME have been checked; it is #f when that information is unavailable."
               ,@(map
                  (lambda (summary)
                    `(tr (th (@ (scope "row"))
-                            (a (@ (href
-                                   "/eval/"
-                                   ,(build-summary-evaluation-id summary)))
-                               ,(build-summary-evaluation-id summary)))
+                            (div
+                             (a (@ (href
+                                    "/eval/"
+                                    ,(build-summary-evaluation-id summary)))
+                                ,(build-summary-evaluation-id summary))
+                             (div (@ (class "text-info text-left font-weight-normal"))
+                                  ,(time->string
+                                    (build-summary-timestamp summary)))))
                         (td ,(input-changes (build-summary-checkouts summary)))
                         (td
                          ,@(evaluation-badges summary
