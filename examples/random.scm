@@ -15,6 +15,7 @@
        (channels
         (cons (channel
                (name 'cuirass)
+               (branch "main")
                (url (canonicalize-path
                      (string-append (dirname (current-filename))
                                     "/.."))))
