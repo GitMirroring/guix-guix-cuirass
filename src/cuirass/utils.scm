@@ -227,7 +227,7 @@ values."
     (lambda (time . results)
       (let ((duration (+ (time-second time)
                          (/ (time-nanosecond time) 1e9))))
-        (when (> duration 60)
+        (when (> duration threshold)
           (log-warning "~a took ~a seconds" label duration)))
       (apply values results))))
 
