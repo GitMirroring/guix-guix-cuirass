@@ -396,12 +396,12 @@ messages: this is a \"work stealing\" strategy.
 
 When a message denoting a successful build is received, pass it on to
 FETCH-WORKER to download the build's output(s)."
-  (define (update-worker! base-worker)
+  (define (update-worker! base-worker properties)
     (let* ((worker* (worker
                      (inherit (sexp->worker base-worker))
                      (last-seen (current-time)))))
-      (log-debug (G_ "worker ~a is up and running")
-                 (worker-name worker*))
+      (log-debug (G_ "worker ~a is up and running (properties: ~s)")
+                 (worker-name worker*) properties)
       (db-add-or-update-worker worker*)))
 
   (let ((build-socket (zmq-create-socket %zmq-context ZMQ_ROUTER)))
@@ -446,8 +446,8 @@ FETCH-WORKER to download the build's output(s)."
              (log-debug "fetching required for ~a (fail)" drv)
              (put-message fetch-worker command)
              #t)
-            (`(worker-ready ,worker)
-             (update-worker! worker))
+            (('worker-ready worker properties ...)
+             (update-worker! worker properties))
             (`(worker-request-info)
              (catch 'zmq-error
                (lambda ()
@@ -500,8 +500,8 @@ FETCH-WORKER to download the build's output(s)."
                          (lambda ()
                            (reply-worker (no-build-message)))
                          (const #f)))))))
-            (`(worker-ping ,worker)
-             (update-worker! worker))
+            (('worker-ping worker properties ...)
+             (update-worker! worker properties))
             (`(build-started (drv ,drv) (worker ,name))
              (let ((log-file (log-path (%cache-directory) drv))
                    (worker (db-get-worker name)))

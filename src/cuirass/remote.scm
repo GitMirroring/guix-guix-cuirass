@@ -539,13 +539,33 @@ parts."
   "Return a message that indicates that the build of DRV is done."
   `(build-succeeded (drv ,drv) (url ,url) (log ,log)))
 
+(define (current-load)
+  "Return the current load, a normalized value between 0.0 (idle) and 1.0 (busy).
+The value is derived from /proc/loadavg and normalized according to the number
+of logical cores available, to give a rough estimation of CPU usage."
+  (let ((line  (call-with-input-file "/proc/loadavg" read-string)))
+    (match (string-tokenize line)
+      ((one five fifteen . _)
+       (let ((load (/ (string->number one) (current-processor-count))))
+         (if (> load 1.0)
+             1.0
+             load)))
+      (_
+       1.0))))
+
+(define (worker-status-properties)
+  "Return a list of key/value pairs representing the current worker's status."
+  `((free-disk-space . ,(min (free-disk-space (%store-prefix))
+                             (free-disk-space (or (getenv "TMPDIR") "/"))))
+    (load . ,(current-load))))
+
 (define (worker-ping worker)
   "Return a message that indicates that WORKER is alive."
-  `(worker-ping ,worker))
+  `(worker-ping ,worker ,@(worker-status-properties)))
 
 (define (worker-ready-message worker)
   "Return a message that indicates that WORKER is ready."
-  `(worker-ready ,worker))
+  `(worker-ready ,worker ,@(worker-status-properties)))
 
 (define (worker-request-work-message name)
   "Return a message that indicates that WORKER is requesting work."
