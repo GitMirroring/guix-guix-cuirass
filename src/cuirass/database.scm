@@ -1646,18 +1646,23 @@ highest priority (lowest integer value)."
               ;; Note: Keep ordering in sync with that of the
               ;; 'status+submission-time' filter of 'db-get-builds'.
               (exec-query/bind db "
-WITH pending_dependencies AS
-(SELECT Builds.id, count(dep.id) as deps FROM Builds
-LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
-LEFT JOIN Builds AS dep ON bd.target = dep.id AND dep.status != 0
-WHERE Builds.status = " (build-status scheduled)
-" AND Builds.system = " system
-" GROUP BY Builds.id
-ORDER BY Builds.priority ASC, Builds.timestamp ASC)
-SELECT id FROM pending_dependencies WHERE deps = 0 LIMIT 1;"))
+  SELECT Builds.id
+  FROM Builds
+  WHERE Builds.status = " (build-status scheduled) "
+    AND Builds.system =  " system "
+    AND NOT EXISTS (
+      SELECT 1
+      FROM BuildDependencies as bd
+      INNER JOIN Builds AS dep
+        ON bd.target = dep.id
+       AND dep.status != 0
+      WHERE bd.source = Builds.id
+    )
+  ORDER BY Builds.priority ASC, Builds.timestamp ASC
+  LIMIT 1;"))
         ((id) (db-get-build (string->number id)))
-        (else #f)))
-    #:threshold 20))
+        (_ #f)))
+    #:threshold 10))
 
 (define-record-type* <checkout> checkout make-checkout
   checkout?
