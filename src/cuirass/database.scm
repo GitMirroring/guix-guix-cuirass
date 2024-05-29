@@ -1256,6 +1256,7 @@ UPDATE Builds SET stoptime =" now
 (define (db-restart-build! build-id)
   "Restart the build with BUILD-ID id."
   (with-db-connection db
+    (log-info "restarting build ~a" build-id)
     (exec-query/bind db "UPDATE Builds SET status="
                      (build-status scheduled)
                      ", starttime = 0, stoptime = 0, weather = "
