@@ -549,6 +549,14 @@ privileges\"--i.e., without going through a /admin URL."
   ;; Time-to-live (in seconds) advertised for files under /static.
   (* 12 3600))
 
+(define %robots-txt
+  ;; Contents of /robots.txt.  Above all, ensure crawlers do not follow
+  ;; /build/ID/restart links.
+  "\
+User-agent: *
+Disallow: /
+Allow: /$\n")
+
 (define (url-handler bridge request body)
 
   (define* (respond response #:key body)
@@ -676,6 +684,9 @@ privileges\"--i.e., without going through a /admin URL."
 
   (match (cons (request-method request)
                (request-path-components request))
+    (('GET "robots.txt")
+     (respond-text %robots-txt))
+
     (('POST "admin" "specification" "add")
      (let* ((spec (body->specification body))
             (name (specification-name spec)))
