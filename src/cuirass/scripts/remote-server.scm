@@ -435,6 +435,7 @@ FETCH-WORKER to download the build's output(s)."
         (let* ((command sender sender-address
                         (receive-message build-socket #:router? #t))
                (reply-worker (lambda (message)
+                               (log-debug "replying to ~s: ~s" sender message)
                                (send-message build-socket message
                                              #:recipient sender))))
           (match command
@@ -468,10 +469,11 @@ FETCH-WORKER to download the build's output(s)."
                            (timeout (build-timeout build))
                            (max-silent (build-max-silent-time build)))
                        (when worker
-                         (log-debug "~a (~a): build ~a submitted."
+                         (log-debug "~a (~a): build ~a (~a ~a) submitted."
                                     (worker-address worker)
                                     (worker-name worker)
-                                    derivation))
+                                    (build-id build)
+                                    derivation (build-system build)))
                        (db-update-build-worker! derivation name)
                        (db-update-build-status! derivation (build-status submitted))
                        (catch 'zmq-error
