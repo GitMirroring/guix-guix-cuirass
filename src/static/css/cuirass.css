@@ -23,6 +23,7 @@ body {
 #search input:focus {
     width: 500px;
 }
+
 #search #search-hints {
     display: none;
     position: absolute;
@@ -35,8 +36,12 @@ body {
     box-shadow: 3px 3px 10px #ddd;
     padding: 1em;
 }
-#search:focus-within #search-hints {
-    display: block;
+
+/* Display search hints on wide-enough viewports only.  */
+@media all and (min-width: 640px) {
+    #search:focus-within #search-hints {
+	display: block;
+    }
 }
 
 /* Remove the dropdown-toggle arrow. */
