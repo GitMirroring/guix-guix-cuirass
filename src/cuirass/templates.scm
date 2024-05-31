@@ -207,8 +207,8 @@ system whose names start with " (code "guile-") ":" (br)
                                                           " active" ""))
                                    (href "/"))
                                 Home))
-                         ,@(navigation-items navigation)))
-                ,(search-form query)))
+                         ,@(navigation-items navigation))
+                     ,(search-form query))))
           (main (@ (id "content")
                    (class ,(if margin?
                                "container content"
