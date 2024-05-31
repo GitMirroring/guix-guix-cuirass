@@ -2192,13 +2192,16 @@ Builds.starttime DESC, Builds.id DESC;"))
 Also restart the builds that are started on those workers."
   (with-db-connection db
     ;; Restart the builds that are marked as started on those workers.
-    (exec-query/bind db "
+    (let ((restarted (exec-query/bind db "
 UPDATE Builds SET status = -2, worker = null FROM
 (SELECT id FROM Workers LEFT JOIN Builds
 ON builds.worker = workers.name
 WHERE status = -1 AND
 (extract(epoch from now())::int - last_seen) > " timeout
-") AS expired WHERE builds.id = expired.id")
+") AS expired WHERE builds.id = expired.id")))
+      (unless (zero? restarted)
+        (log-info "restarted ~a builds that were on unresponsive workers"
+                  restarted)))
     (exec-query/bind db "DELETE FROM Workers WHERE
 (extract(epoch from now())::int - last_seen) > " timeout ";")))
 
