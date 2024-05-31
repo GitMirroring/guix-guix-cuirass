@@ -899,28 +899,27 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
       "/pending-build-2.drv"
       #f)                                         ;no more builds!
     (with-fibers
-     (db-add-build (make-dummy-build "/pending-build-1.drv"
-                                     #:system "riscv-gnu"
-                                     #:priority 9 ;low priority
-                                     #:timestamp 1))
-     (db-add-build (make-dummy-build "/pending-build-2.drv"
-                                     #:system "riscv-gnu"
-                                     #:priority 9
-                                     #:timestamp 2))
-     (db-add-build (make-dummy-build "/pending-build-3.drv"
-                                     #:system "riscv-gnu"
-                                     #:priority 1 ;high priority
-                                     #:timestamp 3))
-     (db-add-build (make-dummy-build "/pending-build-4.drv"
-                                     #:system "riscv-gnu"
-                                     #:priority 1
-                                     #:timestamp 4))
-     (for-each (lambda (drv)
-                 (db-update-build-status! drv (build-status scheduled)))
-               '("/pending-build-1.drv"
-                 "/pending-build-2.drv"
-                 "/pending-build-3.drv"
-                 "/pending-build-4.drv"))
+     (db-register-builds (list (make-dummy-build "/pending-build-1.drv"
+                                            #:system "riscv-gnu"
+                                            #:priority 9 ;low priority
+                                            #:timestamp 1)
+                               (make-dummy-build "/pending-build-2.drv"
+                                                 #:system "riscv-gnu"
+                                                 #:priority 9
+                                                 #:timestamp 2)
+                               (make-dummy-build "/pending-build-3.drv"
+                                                 #:system "riscv-gnu"
+                                                 #:priority 1 ;high priority
+                                                 #:timestamp 3)
+                               (make-dummy-build "/pending-build-4.drv"
+                                                 #:system "riscv-gnu"
+                                                 #:priority 1
+                                                 #:timestamp 4)
+                               (make-dummy-build "/pending-build-2.drv" ;twice
+                                                 #:system "riscv-gnu"
+                                                 #:priority 9
+                                                 #:timestamp 2))
+                         (db-get-specification "guix"))
      (let loop ((i 0)
                 (lst '()))
        (if (= i 5)
@@ -929,7 +928,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
                  (let ((drv (and=> (pk (db-get-pending-build "riscv-gnu"))
                                    build-derivation)))
                    (when drv
-                     (db-update-build-status! drv (build-status succeeded)))
+                     (db-update-build-status! drv (build-status submitted)))
                    (cons drv lst)))))))
 
   (test-assert "dependencies trigger"
