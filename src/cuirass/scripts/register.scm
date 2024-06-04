@@ -152,6 +152,14 @@
                      (log-info "triggering jobset '~a'" name)
                      (put-message jobset 'trigger)))
                   (write '(reply #t) socket))))
+              (`(active-jobset? ,name)
+               (match (lookup-jobset registry name)
+                 (#f
+                  (write '(reply #f) socket))
+                 (jobset
+                  (let ((reply (make-channel)))
+                    (put-message jobset `(active? ,reply))
+                    (write `(reply ,(get-message reply)) socket)))))
               (`(jobset-last-update-times ,name)
                (match (lookup-jobset registry name)
                  (#f

@@ -1042,7 +1042,8 @@ the existing SPEC otherwise."
                                    status))))))
 
 (define* (evaluation-info-table name evaluations id-min id-max
-                                #:key absolute-summary last-update-times)
+                                #:key (active? #t)
+                                absolute-summary last-update-times)
   "Return HTML for the EVALUATION table NAME. ID-MIN and ID-MAX are
 global minimal and maximal id.
 
@@ -1077,12 +1078,15 @@ NAME have been checked; it is #f when that information is unavailable."
                        (aria-hidden "true"))
                     "")))))
 
-    ,(match last-update-times
-       ((time _ ...)
-        `(div (@ (class "alert alert-info"))
-              "Last repository check: "
-              ,(time->string time) "."))
-       (_ ""))
+    ,(if active?
+         (match last-update-times
+           ((time _ ...)
+            `(div (@ (class "alert alert-info"))
+                  "Last repository check: "
+                  ,(time->string time) "."))
+           (_ ""))
+         `(div (@ (class "alert alert-danger"))
+               "This jobset is currently disabled."))
 
     (table
      (@ (class "table table-sm table-hover table-striped"))

@@ -1101,6 +1101,9 @@ bogus reply is received, return DEFAULT."
                                                             border-high))
              (absolute-summary
               (db-get-evaluations-absolute-summary evaluations))
+             (active?
+              (call-bridge `(active-jobset? ,(string->symbol name))
+                           bridge #t))
              (last-updates
               (call-bridge `(jobset-last-update-times ,(string->symbol name))
                            bridge)))
@@ -1108,6 +1111,8 @@ bogus reply is received, return DEFAULT."
                                                evaluations
                                                evaluation-id-min
                                                evaluation-id-max
+                                               #:active?
+                                               active?
                                                #:absolute-summary
                                                absolute-summary
                                                #:last-update-times
