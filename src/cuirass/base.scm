@@ -1,5 +1,5 @@
 ;;; base.scm -- Cuirass base module
-;;; Copyright © 2016-2019, 2022-2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2016-2019, 2022-2024 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2016, 2017 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2017, 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
 ;;; Copyright © 2017 Ricardo Wurmus <rekado@elephly.net>
@@ -932,11 +932,15 @@ monitoring actor for each 'register' message it receives."
                (not (derivation-queued? (readlink file)))))))
 
   (log-info "deleting old GC roots from '~a'..." directory)
-  (let ((files (scandir directory old-root?)))
-    (log-info "selected ~a GC roots to remove" (length files))
-    (for-each (lambda (file)
-                (delete-file (in-vicinity directory file)))
-              files)))
+  (match (scandir directory old-root?)
+    (#f
+     (log-warning "GC root directory '~a' could not be scanned"
+                  directory))
+    (files
+     (log-info "selected ~a GC roots to remove" (length files))
+     (for-each (lambda (file)
+                 (delete-file (in-vicinity directory file)))
+               files))))
 
 (define* (spawn-gc-root-cleaner max-age #:optional (period (* 3600 24))
                                 #:key (check-database? #t))
