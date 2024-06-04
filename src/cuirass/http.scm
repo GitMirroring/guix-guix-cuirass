@@ -758,12 +758,27 @@ bogus reply is received, return DEFAULT."
         #:body "")))
 
     (('GET "admin" "specifications" "deactivate" name)
+     ;; TODO: Deactivate via the bridge so the jobset actor knows.
      (db-deactivate-specification name)
      (respond
       (build-response #:code 302
                       #:headers
                       `((location . ,(string->uri-reference "/"))))
       #:body ""))
+
+    (('GET "admin" "specifications" "activate" name)
+     (if (call-bridge `(activate-jobset ,(string->symbol name))
+                      bridge)
+         (let ((location (string-append "/jobset/" name)))
+           (respond
+            (build-response #:code 302
+                            #:headers
+                            `((location
+                               . ,(string->uri-reference location))))
+            #:body ""))
+         (respond (build-response #:code 500)
+                  #:body "Oh my, failed to activate jobset!")))
+
     (('GET "admin" "specifications" "delete" name)
      (db-remove-specification name)
      (respond

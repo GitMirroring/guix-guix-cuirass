@@ -788,6 +788,8 @@ concurrently; it sends derivation build requests to BUILDER."
                 (`(active? ,reply)
                  (put-message reply #t)
                  (loop spec last-updates))
+                ('activate
+                 (loop spec last-updates))
                 (`(last-update-times ,reply)
                  (put-message reply last-updates)
                  (loop spec last-updates))
@@ -802,6 +804,11 @@ concurrently; it sends derivation build requests to BUILDER."
             (`(active? ,reply)
              (put-message reply #f)
              (loop spec last-updates))
+            ('activate
+             (log-info "activating jobset '~a'" name)
+             (db-activate-specification name)
+             (loop (db-get-specification name)
+                   last-updates))
             (`(last-update-times ,reply)
              (put-message reply last-updates)
              (loop spec last-updates))

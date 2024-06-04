@@ -160,6 +160,14 @@
                   (let ((reply (make-channel)))
                     (put-message jobset `(active? ,reply))
                     (write `(reply ,(get-message reply)) socket)))))
+              (`(activate-jobset ,name)
+               (match (lookup-jobset registry name)
+                 (#f
+                  (write '(reply #f) socket))
+                 (jobset
+                  (let ((reply (make-channel)))
+                    (put-message jobset 'activate)
+                    (write '(reply #t) socket)))))
               (`(jobset-last-update-times ,name)
                (match (lookup-jobset registry name)
                  (#f
