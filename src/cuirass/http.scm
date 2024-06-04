@@ -557,6 +557,24 @@ User-agent: *
 Disallow: /
 Allow: /$\n")
 
+(define* (call-bridge message bridge #:optional default)
+  "Send MESSAGE over BRIDGE and return its reply.  If BRIDGE is #f or if a
+bogus reply is received, return DEFAULT."
+  (if bridge
+      (catch 'system-error
+        (lambda ()
+          ;; This is the poor developer's RPC, to be replaced by Goblins.
+          (write message bridge)
+          (newline bridge)
+          (match (read bridge)
+            (`(reply ,value) value)
+            (_ default)))
+        (lambda args
+          (log-error "failed to send message over the bridge: ~a"
+                     (strerror (system-error-errno args)))
+          default))
+      default))
+
 (define (url-handler bridge request body)
 
   (define* (respond response #:key body)
@@ -701,15 +719,11 @@ Allow: /$\n")
            (begin
              (db-add-or-update-specification spec)
 
-             (if bridge
-                 (begin
-                   ;; Notify the jobset registry in the 'cuirass register' process.
-                   (write `(register-jobset ,(specification-name spec))
-                          bridge)
-                   (newline bridge))
-                 (log-warning
-                  "cannot notify bridge of the addition of jobset '~a'"
-                  (specification-name spec)))
+             (unless (call-bridge `(register-jobset ,(specification-name spec))
+                                  bridge)
+               (log-warning
+                "cannot notify bridge of the addition of jobset '~a'"
+                (specification-name spec)))
 
              (respond
               (build-response #:code 302
@@ -733,13 +747,10 @@ Allow: /$\n")
          (build-outputs old-outputs)
          (notifications old-notifications)))
 
-       (if bridge
-           (begin
-             (write `(update-jobset ,(string->symbol name))
-                    bridge)
-             (newline bridge))
-           (log-error "cannot notify bridge of modification of jobset '~a'"
-                      name))
+       (unless (call-bridge `(update-jobset ,(string->symbol name))
+                            bridge)
+         (log-error "cannot notify bridge of modification of jobset '~a'"
+                    name))
        (respond
         (build-response #:code 302
                         #:headers
@@ -1091,15 +1102,8 @@ Allow: /$\n")
              (absolute-summary
               (db-get-evaluations-absolute-summary evaluations))
              (last-updates
-              (if bridge
-                  (begin
-                    (write `(jobset-last-update-times ,(string->symbol name))
-                           bridge)
-                    (newline bridge)
-                    (match (read bridge)
-                      (`(reply ,times) times)
-                      (_ #f)))
-                  #f)))
+              (call-bridge `(jobset-last-update-times ,(string->symbol name))
+                           bridge)))
         (html-page name (evaluation-info-table name
                                                evaluations
                                                evaluation-id-min
@@ -1301,15 +1305,12 @@ Allow: /$\n")
                    #:type (or type 0)))))
 
     (('POST "jobset" spec "hook" "evaluate")
-     (let ((spec (db-get-specification spec)))
+     (let* ((spec (db-get-specification spec))
+            (name (and spec (specification-name spec))))
        (if spec
-           (if bridge
-               (let ((name (specification-name spec)))
-                 (write `(trigger-jobset ,(string->symbol name))
-                        bridge)
-                 (newline bridge)
-                 (respond-json
-                  (scm->json-string `((jobset . ,name)))))
+           (if (call-bridge `(trigger-jobset ,(string->symbol name))
+                            bridge)
+               (respond-json (scm->json-string `((jobset . ,name))))
                (begin
                  (log-warning "evaluation hook disabled")
                  (respond-json-with-error 500 "Evaluation hook disabled.")))

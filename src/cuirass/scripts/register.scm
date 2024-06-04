@@ -122,16 +122,27 @@
             (match command
               (`(register-jobset ,name)
                (match (db-get-specification name)
-                 (#f (log-warning "requested spec '~a' not found" name))
-                 (spec (register-jobset registry spec))))
+                 (#f
+                  (log-warning "requested spec '~a' not found" name)
+                  (write '(reply #f) socket))
+                 (spec
+                  (register-jobset registry spec)
+                  (write '(reply #t) socket))))
               (`(update-jobset ,name)
                (let ((spec (db-get-specification name)))
                  (if spec
-                     (update-jobset registry spec)
-                     (log-warning "cannot update non-existent spec '~a'" name))))
+                     (begin
+                       (update-jobset registry spec)
+                       (write '(reply #t) socket))
+                     (begin
+                       (log-warning "cannot update non-existent spec '~a'"
+                                    name)
+                       (write '(reply #f) socket)))))
               (`(trigger-jobset ,name)
                (match (lookup-jobset registry name)
-                 (#f (log-warning "requested jobset '~a' not found" name))
+                 (#f
+                  (log-warning "requested jobset '~a' not found" name)
+                  (write '(reply #f) socket))
                  (jobset
                   ;; Trigger a jobset update.  Since the jobset might take a
                   ;; while to get our message (it might be waiting for a
@@ -139,12 +150,13 @@
                   (spawn-fiber
                    (lambda ()
                      (log-info "triggering jobset '~a'" name)
-                     (put-message jobset 'trigger))))))
+                     (put-message jobset 'trigger)))
+                  (write '(reply #t) socket))))
               (`(jobset-last-update-times ,name)
                (match (lookup-jobset registry name)
                  (#f
                   (log-warning "requested jobset '~a' not found" name)
-                  (write `(reply #f) socket))
+                  (write '(reply #f) socket))
                  (jobset
                   (log-debug "requesting update times of jobset '~a'" name)
                   (let ((reply (make-channel)))
