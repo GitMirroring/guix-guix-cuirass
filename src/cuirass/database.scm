@@ -146,6 +146,7 @@
             db-add-checkout
             db-add-or-update-specification
             db-deactivate-specification
+            db-activate-specification
             db-remove-specification
             db-get-specification
             db-get-specifications
@@ -573,6 +574,12 @@ systems = " (specification-systems spec)
   (with-db-connection db
     (exec-query/bind db "\
 UPDATE Specifications SET is_active = 0 WHERE name=" name ";")))
+
+(define (db-activate-specification name)
+  "Activate the specification matching NAME from the database."
+  (with-db-connection db
+    (exec-query/bind db "\
+UPDATE Specifications SET is_active = 1 WHERE name=" name ";")))
 
 (define (db-remove-specification name)
   "Remove the specification matching NAME from the database."
