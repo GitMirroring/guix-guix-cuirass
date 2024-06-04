@@ -1086,7 +1086,12 @@ NAME have been checked; it is #f when that information is unavailable."
                   ,(time->string time) "."))
            (_ ""))
          `(div (@ (class "alert alert-danger"))
-               "This jobset is currently disabled."))
+               "This jobset is currently disabled. "
+               (a (@ (class "btn btn-info")
+                     (href ,(string-append
+                             "/admin/specifications/activate/"
+                             name)))
+                  "Activate")))
 
     (table
      (@ (class "table table-sm table-hover table-striped"))
