@@ -1,6 +1,6 @@
 ;;; remote-worker.scm -- Remote build worker.
 ;;; Copyright © 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2022, 2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2022-2024 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -485,17 +485,20 @@ exiting."
             (read-file-sexp
              (assoc-ref opts 'private-key-file))))
 
-        (when user
-          ;; Now that the private key has been read, drop privileges.
-          (gather-user-privileges user))
-        (when (zero? (getuid))
-          (warning (G_ "running with root privileges, which is not recommended~%")))
+      (when user
+        ;; Now that the private key has been read, drop privileges.
+        (gather-user-privileges user))
+      (when (zero? (getuid))
+        (warning (G_ "running with root privileges, which is not recommended~%")))
 
-      ;; Distinguish the worker's GC root directory so that, in case a
-      ;; 'cuirass remote-server' process runs on the same machine as a worker,
-      ;; the worker's doesn't end up deleting the server's GC roots.
-      (%gc-root-directory (string-append (%gc-root-directory) "/worker"))
-      (false-if-exception (mkdir-p (%gc-root-directory)))
+      ;; Open a connection to the daemon: as a side effect, it creates
+      ;; (%gc-root-directory) or its parent if it didn't exist yet.
+      (with-store store
+        ;; Distinguish the worker's GC root directory so that, in case a
+        ;; 'cuirass remote-server' process runs on the same machine as a worker,
+        ;; the worker's doesn't end up deleting the server's GC roots.
+        (%gc-root-directory (string-append (%gc-root-directory) "/worker"))
+        (false-if-exception (mkdir-p (%gc-root-directory))))
 
       (parameterize ((%substitute-urls urls)
                      (%minimum-disk-space
