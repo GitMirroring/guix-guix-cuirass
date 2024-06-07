@@ -1899,7 +1899,8 @@ window.~a = new Chart\
                   (((spec . _) . rest) spec))))
       `(tr (td ,spec)
            ,@(map (lambda (duration)
-                    `(td ,(number->string
+                    `(td (@ (class "text-right"))
+                         ,(number->string
                            (nearest-exact-integer duration))))
                   (map cdr eval-durations)))))
 
@@ -1908,7 +1909,8 @@ window.~a = new Chart\
                   (((spec . _) . rest) spec))))
       `(tr (td ,spec)
            ,@(map (lambda (duration)
-                    `(td ,(number->string
+                    `(td (@ (class "text-right"))
+                         ,(number->string
                            (nearest-exact-integer duration))
                          "%"))
                   (map cdr percentages)))))
@@ -1917,7 +1919,8 @@ window.~a = new Chart\
     (map (match-lambda
            ((field . value)
             `(tr (td ,field)
-                 (td ,(number->string
+                 (td (@ (class "text-right"))
+                     ,(number->string
                        (nearest-exact-integer value))))))
          builds))
 
@@ -1950,9 +1953,12 @@ window.~a = new Chart\
       (table
        (@ (class "table table-sm table-hover table-striped"))
        (thead (tr (th (@ (scope "col")) "Specification")
-                  (th (@ (scope "col")) "10 last evaluations")
-                  (th (@ (scope "col")) "100 last evaluations")
-                  (th (@ (scope "col")) "All evaluations")))
+                  (th (@ (scope "col") (class "text-right"))
+                      "10 last evaluations")
+                  (th (@ (scope "col") (class "text-right"))
+                      "100 last evaluations")
+                  (th (@ (scope "col") (class "text-right"))
+                      "All evaluations")))
        (tbody
         ,(apply map avg-eval-duration-row avg-eval-durations)))
       (br)
@@ -1983,7 +1989,8 @@ completed builds divided by the time required to build them.")
       (table
        (@ (class "table table-sm table-hover table-striped"))
        (thead (tr (th (@ (scope "col")) "Machine")
-                  (th (@ (scope "col")) "Builds (last 24 hours)")))
+                  (th (@ (scope "col") (class "text-right"))
+                      "Builds (last 24 hours)")))
        (tbody
         ,(builds-per-machine-rows builds-per-machine)))
       (br)
@@ -1991,9 +1998,12 @@ completed builds divided by the time required to build them.")
       (table
        (@ (class "table table-sm table-hover table-striped"))
        (thead (tr (th (@ (scope "col")) "Specification")
-                  (th (@ (scope "col")) "10 last evaluations")
-                  (th (@ (scope "col")) "100 last evaluations")
-                  (th (@ (scope "col")) "All evaluations")))
+                  (th (@ (scope "col") (class "text-right"))
+                      "10 last evaluations")
+                  (th (@ (scope "col") (class "text-right"))
+                      "100 last evaluations")
+                  (th (@ (scope "col") (class "text-right"))
+                      "All evaluations")))
        (tbody
         ,(apply map percentage-failed-eval-row percentage-failed-eval)))
       ;; Scripts.
