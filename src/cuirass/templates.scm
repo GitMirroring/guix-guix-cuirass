@@ -1087,11 +1087,16 @@ NAME have been checked; it is #f when that information is unavailable."
            (_ ""))
          `(div (@ (class "alert alert-danger"))
                "This jobset is currently disabled. "
-               (a (@ (class "btn btn-info")
+               (a (@ (class "btn btn-info mx-2")
                      (href ,(string-append
                              "/admin/specifications/activate/"
                              name)))
-                  "Activate")))
+                  "Activate")
+               (a (@ (class "btn btn-danger mx-2")
+                     (href ,(string-append
+                             "/admin/specifications/delete/"
+                             name)))
+                  "Delete")))
 
     (table
      (@ (class "table table-sm table-hover table-striped"))
