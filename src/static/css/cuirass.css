@@ -64,6 +64,8 @@ body {
     margin: 2px;
     text-align: right;
     min-width: 35px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" on;
 }
 
 .hidden {
