@@ -88,8 +88,9 @@ For a test run, instead of running a full-blown PostgreSQL, you can use the
 Or, if you want to test the ZeroMQ-based remote build mechanism, you can run:
 
 #+begin_example
+  export CUIRASS_LOGGING_LEVEL=debug
   DB=$(pg_tmp)
-  ./pre-inst-env cuirass register -S examples/cuirass.scm --database=$DB \
+  ./pre-inst-env cuirass register -S examples/random.scm --database=$DB \
      --build-remote &
   ./pre-inst-env cuirass web --database=$DB &
   ./pre-inst-env cuirass remote-server --database=$DB \
