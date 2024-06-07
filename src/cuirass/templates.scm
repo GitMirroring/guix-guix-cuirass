@@ -79,25 +79,13 @@
   `(form (@ (id "search")
             (class "form-inline")
             (action "/search"))
-         (div
-          (@ (class "input-group")
-             (role "search"))
-          (label (@ (for "query")
-                    (class "sr-only"))
-                 "Search for builds")
-          (input (@ (type "text")
-                    (class "form-control")
-                    (id   "query")
-                    (name "query")
-                    (aria-describedby "search-hints")
-                    ,(if query
-                         `(value ,query)
-                         '(placeholder "search for builds"))))
-          (span (@ (class "input-group-append"))
-                (button
-                 (@ (type "submit")
-                    (class "btn btn-primary"))
-                 "Search")))
+         (input (@ (type "search")
+                   (id   "query")
+                   (name "query")
+                   (aria-label "Search for builds")
+                   ,(if query
+                        `(value ,query)
+                        '(placeholder "search for builds"))))
          (div
           (@ (id "search-hints"))
           (p "You can limit the search results with the following keywords:")
@@ -209,8 +197,7 @@ system whose names start with " (code "guile-") ":" (br)
        (@ (d "m133.98 155.97-3.4919-4.7279h3.2758l1.9793 2.8696 2.0053-2.8696h3.2758l-3.4919 4.7106 3.6648 4.97h-3.2758l-2.1781-3.0598-2.1522 3.0598h-3.2758l3.6648-4.9527")) "")))))
 
 (define* (html-page title body navigation
-                    #:optional query
-                    #:key (margin? #t))
+                    #:optional query)
   "Return HTML page with given TITLE and BODY."
   `(html (@ (lang "en"))
          (head
@@ -239,72 +226,37 @@ system whose names start with " (code "guile-") ":" (br)
           (script (@ (src "/static/js/cuirass.js")) "")
           (title ,title))
          (body
-          (header
-           (a (@ (href "/static/about/javascript")
-                 (rel "jslicense")
-                 (class "d-none"))
-              "Javascript license information")
-           (nav (@ (class "navbar navbar-expand-lg navbar-light bg-light"))
-                (a (@ (class "navbar-brand pt-0")
-                      (href "/"))
-                   (img (@ (src "/static/images/guix.png")
-                           (alt "logo")
-                           (height "25")
-                           (style "margin-top: -12px"))))
-                (button (@ (class "navbar-toggler")
-                           (type "button")
-                           (data-bs-toggle "collapse")
-                           (data-bs-target "navbarDropdown")
-                           (aria-controls "navbarDropdown")
-                           (aria-expanded "false")
-                           (aria-label "Toggle dropdown"))
-                        (span (@ (class "navbar-toggler-icon"))))
-                (div (@ (id "navbarDropdown")
-                        (class "collapse navbar-collapse"))
-                     (ul (@ (class "navbar-nav mr-auto"))
-                         (li (@ (class "nav-item dropdown"))
-                             (a (@ (id "navbarDropdownMenuLink")
-                                   (class "nav-link dropdown-toggle")
-                                   (data-toggle "dropdown")
-                                   (href "#")
-                                   (role "button")
-                                   (aria-haspopup "true")
-                                   (aria-expanded "false"))
-                                "Status")
-                             (ul
-                              (@ (class "dropdown-menu")
-                                 (role "menu")
-                                 (aria-labelledby "navbarDropdownMenuLink"))
-                              (li (@ (role "menuitem"))
-                                  (a (@ (class "dropdown-item")
-                                        (href "/metrics"))
-                                     "Global metrics"))
-                              (li (@ (role "menuitem"))
-                                  (a (@ (class "dropdown-item")
-                                        (href "/workers"))
-                                     "Workers status"))
-                              (li (@ (role "menuitem"))
-                                  (a (@ (class "dropdown-item")
-                                        (href "/status"))
-                                     "Running builds"))))
-                         (li (@ (class "nav-item"))
-                             (a (@ (class "nav-link" ,(if (null? navigation)
-                                                          " active" ""))
-                                   (href "/"))
-                                Home))
-                         ,@(navigation-items navigation)))
-                ,(search-form query)))
+          (nav
+           (@ (class "container-fluid"))
+           (ul
+            (li (a (@ (href "/")) ,logo))
+            (li
+             (details
+              (@ (class "dropdown"))
+              (summary "Status")
+              (ul
+               (li (a (@ (href "/metrics"))
+                      "Global metrics"))
+               (li (a (@ (href "/workers"))
+                      "Workers status"))
+               (li (a (@ (href "/status"))
+                      "Running builds")))))
+            ,@(navigation-items navigation))
+           (ul (li ,(search-form query))))
           (main (@ (id "content")
-                   (class ,(if margin?
-                               "container content"
-                               "content-fixed-margin")))
+                   (class "container overflow-auto"))
                 ,body)
           (footer
-           (@ (class "footer text-center"))
-           (p (@ (class "mt-3"))
-              (a (@ (href "http://guix.gnu.org/cuirass/"))
-                 ,(string-append "Cuirass " %package-version))
-              " — Copyright © 2016–2024 by the GNU Guix community.")))))
+           (@ (class "container-fluid"))
+           (p
+            (a (@ (href "http://guix.gnu.org/cuirass/"))
+               ,(string-append "Cuirass " %package-version))
+            " — Copyright © 2016–2024 by the GNU Guix community.")
+           (p
+            (@ (class "d-none"))
+            (a (@ (href "/static/about/javascript")
+                  (rel "jslicense"))
+               "Javascript license information"))))))
 
 (define (status-class status)
   (cond
@@ -351,16 +303,14 @@ system whose names start with " (code "guile-") ":" (br)
 (define (success-rate-bar percentage)
   "Return HTML for a progress bar representing a success rate of PERCENTAGE."
   (let ((style (format #f "width: ~a%" percentage)))
-    `(div (@ (class "progress job-abs")
-             (title "Success rate"))
-          (div (@ (class "progress-bar")
-                  (role "progressbar")
-                  (style ,style)
-                  (aria-valuemin "0")
-                  (aria-valuemax "100"))
-               (strong
-                (span (@ (class "text-dark"))
-                      ,percentage "%"))))))
+    `(div
+      (@ (class "progress job-abs"))
+      (span ,percentage "%")
+      (progress
+       (@ (max "100")
+          (value ,percentage)
+          (aria-label "Success rate"))
+       ""))))
 
 (define (specifications-table specs evaluations summaries latest-evaluations)
   "Return HTML for the SPECS table."
@@ -387,35 +337,33 @@ system whose names start with " (code "guile-") ":" (br)
           0
           (nearest-exact-integer (* 100 (/ succeeded total))))))
 
-  `((div (@ (class "d-flex flex-row mb-3"))
-         (div (@ (class "lead mr-auto"))
-              "Specifications")
-         ,(let ((name "Toggle between success rate and job count"))
-            `(div
-              (button (@ (class "btn btn-outline-primary job-toggle mr-1")
-                         (title ,name)
-                         (aria-label ,name)
-                         (type "button"))
-                      (i (@ (class "oi oi-dashboard d-inline-block py-1"))
-                         ""))))
-         ,(let ((name "Add a specification"))
-            `(div
-              (a (@ (class "btn btn-outline-primary mr-1")
-                    (href "/specification/add/")
-                    (title ,name)
-                    (aria-label ,name)
-                    (role "button"))
-                 (i (@ (class "oi oi-plus text-primary py-1"))
-                    ""))))
-         ,(let ((name "RSS events"))
-            `(div
-              (a (@ (class "btn btn-outline-warning")
-                    (href "/events/rss/")
-                    (title ,name)
-                    (aria-label ,name)
-                    (role "button"))
-                 (i (@ (class "oi oi-rss text-warning py-1"))
-                    "")))))
+  `((hgroup
+     (h2 "Specifications")
+     (div
+      (@ (class "buttons"))
+      ,(let ((name "Toggle between success rate and job count"))
+         `(button (@ (class "outline primary job-toggle")
+                     (title ,name)
+                     (aria-label ,name)
+                     (type "button"))
+                  (i (@ (class "oi oi-dashboard d-inline-block py-1"))
+                     "")))
+      ,(let ((name "Add a specification"))
+         `(a (@ (class "outline primary")
+                (href "/specification/add/")
+                (title ,name)
+                (aria-label ,name)
+                (role "button"))
+             (i (@ (class "oi oi-plus text-primary py-1"))
+                "")))
+      ,(let ((name "RSS events"))
+         `(a (@ (class "outline warning")
+                (href "/events/rss/")
+                (title ,name)
+                (aria-label ,name)
+                (role "button"))
+             (i (@ (class "oi oi-rss text-warning py-1"))
+                "")))))
     (table
      (@ (id "spec-table")
         (class "table table-sm table-hover"))
@@ -550,38 +498,19 @@ system whose names start with " (code "guile-") ":" (br)
                                    (title ,dashboard-name)
                                    (aria-label ,dashboard-name))
                                 ""))))
-                      ,(let ((id
-                              (string-append
-                               "specDropdown-"
-                               (specification-name spec)))
-                             (name
-                              (string-append "Options "
-                                             (specification-name spec))))
-                         `(div
-                           (@ (id ,id)
-                              (title ,name)
-                              (aria-label ,name)
-                              (class "dropdown d-inline-block ml-2"))
-                           (a (@ (class "oi oi-menu dropdown-toggle no-dropdown-arrow")
-                                 (href "#")
-                                 (data-toggle "dropdown")
-                                 (role "button")
-                                 (aria-haspopup "true")
-                                 (aria-expanded "false"))
-                              " ")
-                           (ul (@ (class "dropdown-menu")
-                                  (role "menu")
-                                  (aria-labelledby ,id))
-                               (li (@ (role "menuitem"))
-                                   (a (@ (class "dropdown-item")
-                                         (href "/specification/edit/"
-                                               ,(specification-name spec)))
-                                      " Edit"))
-                               (li (@ (role "menuitem"))
-                                   (a (@ (class "dropdown-item")
-                                         (href "/admin/specifications/deactivate/"
-                                               ,(specification-name spec)))
-                                      " Deactivate"))))))))
+                      (details
+                       (@ (class "dropdown"))
+                       (summary
+                        (@ (role "link"))
+                        (i (@ (class "oi oi-menu dropdown-toggle no-dropdown-arrow")) ""))
+                       (ul
+                        (@ (dir "rtl"))
+                        (li (a (@ (href "/specification/edit/"
+                                        ,(specification-name spec)))
+                               " Edit"))
+                        (li (a (@ (href "/admin/specifications/deactivate/"
+                                        ,(specification-name spec)))
+                               " Deactivate")))))))
                  specs)))))))
 
 (define* (specification-edit #:optional spec)
@@ -841,9 +770,8 @@ the existing SPEC otherwise."
                 '()))
         '()))
 
-  `((div (@ (class "d-flex flex-row mb-3"))
-         (div (@ (class "lead mr-auto"))
-              "Build details")
+  `((div (@ (class "d-flex flex-row"))
+         (h2 "Build details")
          (div (@ (class "dropdown"))
               (a (@ (class "btn btn-warning dropdown-toggle")
                     (href "#")
@@ -1008,8 +936,7 @@ the existing SPEC otherwise."
 
     ,@(if (null? history)
           '()
-          `((div (@ (class "lead mr-auto"))
-                 "Build history")
+          `((h2 "Build history")
             (table
              (@ (class "table table-sm table-hover table-striped"))
              (thead
@@ -1140,13 +1067,12 @@ NAME have been checked; it is #f when that information is unavailable."
                (build-summary-evaluation-id eval)))
           absolute-summary))
 
-  `((div (@ (class "d-flex flex-row mb-3"))
-         (div (@ (class "lead mr-auto"))
-              "Evaluations of " ,name)
+  `((div (@ (class "d-flex flex-row"))
+         (h2 "Evaluations of " ,name)
 
          ,(let ((name "Toggle between build changes and build overview"))
             `(div
-              (button (@ (class "btn btn-outline-primary job-toggle mr-1")
+              (button (@ (class "outline primary job-toggle")
                          (title ,name)
                          (aria-label ,name)
                          (type "button"))
@@ -1726,7 +1652,7 @@ evaluation."
                        (and=> status string-capitalize)
                        status)
               "  "
-              (a (@ (class "oi oi-monitor mr-2")
+              (a (@ (class "oi oi-monitor")
                     (style "font-size:0.8em")
                     (href "/eval/" ,id "/dashboard")
                     (role "button")))
@@ -2138,6 +2064,7 @@ completed builds divided by the time required to build them.")
                     (define percentage
                       (and build (assq-ref percentages build)))
 
+                    ;; TODO: replace with <progress> tag.
                     (let ((style (format #f
                                          "width: ~a%"
                                          (if build
@@ -2313,7 +2240,7 @@ text-dark d-flex position-absolute w-100"))
                  ;; Placeholder filled in by 'build-log.js'.
                  "⚙️ Loading build log…"))
 
-      (div (@ (class "text-secondary d-flex flex-row mb-3"))
+      (div (@ (class "text-secondary d-flex flex-row"))
            (span (@ (class "oi oi-data-transfer-download pr-2")) "")
            (a (@ (href ,url)) "raw build log")))))
 
@@ -2344,7 +2271,7 @@ text-dark d-flex position-absolute w-100"))
           (class "eval-nav"))
        (ul (@ (class "pagination pagination-sm"))
            (li
-            (p (@ (class "lead mb-0 mr-3"))
+            (p (@ (class "lead"))
                "Dashboard for "
                (a (@ (href ,(string-append "/eval/"
                                            (number->string id))))
@@ -2397,7 +2324,7 @@ text-dark d-flex position-absolute w-100"))
 
       (form (@ (id "get-dashboard")
                (class
-                 ,(string-append "row g-3 mb-3 "
+                 ,(string-append "row g-3 "
                                  (if names
                                      "d-none"
                                      "")))

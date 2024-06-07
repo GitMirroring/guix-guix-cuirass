@@ -1,23 +1,33 @@
 html, body {
-  height: 100%;
-  width: 100%;
-  margin: 0;
-  padding: 0;
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
 }
 
-body {
-  display: flex;
-  flex-direction: column;
+.logo {
+    display: block;
+    max-height: 3rem;
+    fill: var(--pico-h1-color);
+}
+nav, footer {
+    background-color: var(--pico-dropdown-background-color);
+    box-shadow: 0px 1px 0 var(--pico-dropdown-border-color);
+}
+nav > ul {
+    display: flex;
+    align-items: center;
+}
+nav > ul li {
+    height: 100%;
+    display: flex;
+    align-items: center;
 }
 
-.content {
-    flex: 1 0 auto;
-    padding: 1em 0em 1em;
-}
-
-.content-fixed-margin {
-    flex: 1 0 auto;
-    margin: 1em 3em;
+#search input {
+    border-radius: 1px;
+    height: 3rem;
+    margin-bottom: 0;
 }
 
 #search input:focus {
@@ -27,26 +37,112 @@ body {
     display: none;
     position: absolute;
     z-index: 3;
-    top: 3em;
-    background: white;
-    border: 1px solid #ced4da;
+    top: 4rem;
+    background: var(--pico-dropdown-hover-background-color);
+    border: 1px solid var(--pico-border-color);
     border-top: none;
     width: 500px;
-    box-shadow: 3px 3px 10px #ddd;
+    box-shadow: var(--pico-border-width) solid var(--pico-dropdown-border-color);
     padding: 1em;
 }
 #search:focus-within #search-hints {
     display: block;
 }
+#search #search-hints ul {
+    display: block;
+    margin: auto;
+    padding: 0 0 0 1em;
+}
+#search #search-hints ul li {
+    display: list-item;
+    padding: 0;
+    margin: auto;
+    list-style: square;
+}
+
+main {
+    min-height: 600px;
+}
+
+hgroup {
+    display: flex;
+    flex-direction: row;
+}
+hgroup h2 {
+    flex-grow: 1;
+}
+hgroup .buttons > * {
+    margin-left: 0.5rem;
+}
+
+progress {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    min-height: 1.5rem;
+}
+.progress {
+    position: relative;
+    display: flex;
+    min-width: 8rem;
+    overflow: hidden;
+}
+.progress span {
+    position: absolute;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    left: 0;
+    right: 0;
+    top: 0;
+    color: var(--pico-primary-inverse);
+}
+
+.badge {
+    display: inline-block;
+    padding: .25em .4em;
+    font-size: 75%;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: .25rem;
+}
+.badge-success {
+    color: #fff;
+    background-color: #28a745;
+}
+.badge-danger {
+    color: #fff;
+    background-color: #dc3545;
+}
+.warning {
+    border-color: #ffc107;
+    color: #ffc107;
+}
+
+/* undo pico's dropdown styling for action buttons */
+.column-action details.dropdown summary {
+    background: none;
+    color: var(--pico-primary);
+    height: auto;
+    padding: 0;
+    border: none;
+}
+.column-action details.dropdown summary:after {
+    display: none;
+}
+
+.d-none {
+    display: none;
+}
 
 /* Remove the dropdown-toggle arrow. */
 .no-dropdown-arrow::after {
     content: none;
-}
-
-.footer {
-    flex-shrink: 0;
-    background-color: #f5f5f5;
 }
 
 
@@ -86,24 +182,16 @@ div.tooltip {
     min-width: 8em;
 }
 
-.progress {
-    position:relative;
-}
-.progress span {
-    position:absolute;
-    top: 0;
-    left:0;
-    width:100%;
-    text-align:center;
-    z-index:2;
-}
-
 .eval-nav  {
     display: inline-block;
 }
 
 thead {
     line-height: 2rem;
+}
+
+tr:hover td {
+    background-color: var(--pico-table-row-stripped-background-color);
 }
 
 th .sort {
