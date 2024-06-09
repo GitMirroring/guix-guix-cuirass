@@ -247,8 +247,10 @@ ready(() => {
     /* Specification edition page. */
     (function(){
         if (document.querySelector(".edit-channel") !== null) {
-            document.querySelector('.remove-channel').addEventListener('click', (e) =>
-                e.target.parentNode.remove());
+            if (document.querySelector('.remove-channel') !== null) {
+                document.querySelector('.remove-channel').addEventListener('click', (e) =>
+                    e.target.parentNode.remove());
+            }
             document.querySelector('.add-channel').addEventListener('click', (e) => {
                 var clone = document.querySelector('.channel').cloneNode(true);
                 clone.setAttribute('class', 'form-group row channel-new');
