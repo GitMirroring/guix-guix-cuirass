@@ -191,7 +191,7 @@ a <checkout> record."
      ((mastodon? notif)
       `((type . mastodon)))))
 
-  `((name . ,(specification-name spec))
+  `((name . ,(symbol->string (specification-name spec)))
     (build . ,(match (specification-build spec)
                 ((? symbol? subset)
                  subset)
@@ -439,7 +439,8 @@ into a specification record and return it."
                                        ((key . param)
                                         (and (eq? key field) param)))
                                      params)))
-         (name (assq-ref params 'name))
+         (name (string->symbol
+                (assq-ref params 'name)))
          (build (string->symbol
                  (assq-ref params 'build)))
          (build-params (or (and (assq-ref params 'param-select)
@@ -458,7 +459,7 @@ into a specification record and return it."
                                       param)))))))
          (channels (map (lambda (name url branch)
                           (channel
-                           (name (string->symbol name))
+                           (name name)
                            (url url)
                            (branch branch)))
                         (filter-field 'channel-name)
@@ -743,7 +744,7 @@ bogus reply is received, return DEFAULT."
                          (respond-json-with-error 400 "Jobset already exists."))))
                   ;; Accepted or rejected merge requests receive the same treatment.
                   ((or "close" "merge")
-                   (let ((spec-name (symbol->string (specification-name spec))))
+                   (let ((spec-name (specification-name spec)))
                      (if (db-get-specification spec-name)
                          (begin
                            (db-remove-specification spec-name)
@@ -760,7 +761,7 @@ bogus reply is received, return DEFAULT."
                   ;; treated the same way: the jobset is reevaluated.
                   ;; XXX: Copied and adapted from "/jobset/<spec>/hook/evaluate.
                   ("update"
-                   (let ((spec-name (symbol->string (specification-name spec))))
+                   (let ((spec-name (specification-name spec)))
                      (if (db-get-specification spec-name)
                          (if (call-bridge `(trigger-jobset ,(specification-name spec))
                                           bridge)
@@ -817,7 +818,7 @@ bogus reply is received, return DEFAULT."
          (build-outputs old-outputs)
          (notifications old-notifications)))
 
-       (unless (call-bridge `(update-jobset ,(string->symbol name))
+       (unless (call-bridge `(update-jobset ,name)
                             bridge)
          (log-error "cannot notify bridge of modification of jobset '~a'"
                     name))
@@ -837,7 +838,7 @@ bogus reply is received, return DEFAULT."
       #:body ""))
 
     (('GET "admin" "specifications" "activate" name)
-     (if (call-bridge `(activate-jobset ,(string->symbol name))
+     (if (call-bridge `(activate-jobset ,name)
                       bridge)
          (let ((location (string-append "/jobset/" name)))
            (respond
@@ -1180,7 +1181,8 @@ bogus reply is received, return DEFAULT."
            (respond-dashboard-not-found id))))
     (('GET "jobset" name)
      (respond-html
-      (let* ((evaluation-id-max (db-get-evaluations-id-max name))
+      (let* ((name (string->symbol name))
+             (evaluation-id-max (db-get-evaluations-id-max name))
              (evaluation-id-min (db-get-evaluations-id-min name))
              (params (request-parameters request))
              (border-high (assq-ref params 'border-high))
@@ -1192,13 +1194,13 @@ bogus reply is received, return DEFAULT."
              (absolute-summary
               (db-get-evaluations-absolute-summary evaluations))
              (active?
-              (call-bridge `(active-jobset? ,(string->symbol name))
+              (call-bridge `(active-jobset? ,name)
                            bridge #t))
              (last-updates
-              (call-bridge `(jobset-last-update-times ,(string->symbol name))
+              (call-bridge `(jobset-last-update-times ,name)
                            bridge)))
         (html-page
-         (string-append "Jobset " name)
+         (string-append "Jobset " (symbol->string name))
          (evaluation-info-table name
                                 evaluations
                                 evaluation-id-min
@@ -1210,7 +1212,7 @@ bogus reply is received, return DEFAULT."
                                 #:last-update-times
                                 last-updates)
          `(((#:name . ,name)
-            (#:link . ,(string-append "/jobset/" name))))))))
+            (#:link . ,(string-append "/jobset/" (symbol->string name)))))))))
 
     (('GET "eval" "latest")
      (let* ((params (request-parameters request))
@@ -1405,7 +1407,7 @@ bogus reply is received, return DEFAULT."
      (let* ((spec (db-get-specification spec))
             (name (and spec (specification-name spec))))
        (if spec
-           (if (call-bridge `(trigger-jobset ,(string->symbol name))
+           (if (call-bridge `(trigger-jobset ,name)
                             bridge)
                (respond-json (scm->json-string `((jobset . ,name))))
                (begin
