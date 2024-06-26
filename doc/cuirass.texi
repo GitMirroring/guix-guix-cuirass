@@ -11,7 +11,7 @@ server.
 @copying
 Copyright @copyright{} 2016, 2017 Mathieu Lirzin@*
 Copyright @copyright{} 2017, 2020, 2021 Mathieu Othacehe@*
-Copyright @copyright{} 2018, 2021, 2023 Ludovic Courtès@*
+Copyright @copyright{} 2018, 2021, 2023-2024 Ludovic Courtès@*
 Copyright @copyright{} 2018 Clément Lassieur
 Copyright @copyright{} 2023 Maxim Cournoyer@*
 
@@ -570,6 +570,12 @@ that host the Git repositories relevant to @var{jobset}.
 Our course, you may only do this for repositories you control.  For
 other repositories, periodic polling in unavoidable.
 @end quotation
+
+@item --parallel-evaluations=@var{n}
+Spawn at most @var{n} evaluations in parallel.  The default value is 8.
+
+Since evaluations can be CPU- and memory-intensive this puts an upper
+bound on resource usage resulting from evaluations.
 
 @item --threads=@var{n}
 Use up to @var{n} kernel threads.

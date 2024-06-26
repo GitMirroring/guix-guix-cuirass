@@ -56,6 +56,8 @@
       --ttl=DURATION        Keep build results live for at least DURATION.
   -I, --interval=N          Wait at most N seconds between each poll
       --build-remote        Use the remote build mechanism
+      --parallel-evaluations=N
+                            Spawn at most N evaluations in parallel
       --threads=N           Use up to N kernel threads
   -V, --version             Display version
   -h, --help                Display this help message")
@@ -72,6 +74,7 @@
     (build-remote                     (value #f))
     (use-substitutes                  (value #f)) ;unused, for back compat
     (threads                          (value #t))
+    (parallel-evaluations             (value #t))
     (fallback                         (value #f))
     (ttl                              (value #t))
     (version        (single-char #\V) (value #f))
@@ -227,6 +230,10 @@
               (paramfile (option-ref opts 'parameters #f))
               (gc-root-ttl (time-second
                             (string->duration (option-ref opts 'ttl "30d"))))
+              (max-parallel-evaluations
+               (or (and=> (option-ref opts 'parallel-evaluations #f)
+                          string->number)
+                   (min (current-processor-count) 8)))
 
               ;; Since our work is mostly I/O-bound, default to a maximum of 8
               ;; kernel threads.  Going beyond that can increase overhead (GC
@@ -253,7 +260,8 @@
                                        (spawn-remote-builder)
                                        (spawn-local-builder)))
                           (evaluator (spawn-jobset-evaluator
-                                      #:max-parallel-evaluations threads
+                                      #:max-parallel-evaluations
+                                      max-parallel-evaluations
                                       #:builder builder))
                           (update-service (spawn-channel-update-service)))
                      (clear-build-queue)
