@@ -545,6 +545,14 @@ Those GC roots are typically stored in
 @file{/var/guix/gcroots/profiles/per-user/@var{user}/cuirass}, where @var{user} is the
 user under which Cuirass is running.
 
+@item --evaluation-ttl=@var{duration}
+Periodically delete evaluations older than @var{duration} (@code{12m}
+for 12 months, etc.) along with their builds.  The default value is 2
+years.
+
+This periodic cleanup ensures the database does not grow indefinitely.
+It can also make some operations faster.
+
 @item --interval=@var{n}
 @itemx -I @var{n}
 Wait at most @var{n} seconds between each poll.

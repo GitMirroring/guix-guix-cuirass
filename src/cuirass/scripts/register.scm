@@ -54,6 +54,8 @@
                             Read parameters for PARAMFILE.
   -D  --database=DB         Use DB to store build results.
       --ttl=DURATION        Keep build results live for at least DURATION.
+      --evaluation-ttl=DURATION
+                            Remove evaluations older than DURATION.
   -I, --interval=N          Wait at most N seconds between each poll
       --build-remote        Use the remote build mechanism
       --parallel-evaluations=N
@@ -77,6 +79,7 @@
     (parallel-evaluations             (value #t))
     (fallback                         (value #f))
     (ttl                              (value #t))
+    (evaluation-ttl                   (value #t))
     (version        (single-char #\V) (value #f))
     (help           (single-char #\h) (value #f))))
 
@@ -230,6 +233,8 @@
               (paramfile (option-ref opts 'parameters #f))
               (gc-root-ttl (time-second
                             (string->duration (option-ref opts 'ttl "30d"))))
+              (evaluation-ttl (time-second
+                               (string->duration (option-ref opts 'ttl "24m"))))
               (max-parallel-evaluations
                (or (and=> (option-ref opts 'parallel-evaluations #f)
                           string->number)
@@ -293,6 +298,9 @@
 
                      ;; Periodically delete old GC roots.
                      (spawn-gc-root-cleaner gc-root-ttl)
+
+                     ;; Periodically delete old evaluations and builds.
+                     (spawn-database-cleaner evaluation-ttl)
 
                      (spawn-fiber
                       (essential-task

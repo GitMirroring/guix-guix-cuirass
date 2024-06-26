@@ -73,6 +73,7 @@
             spawn-jobset-evaluator
             spawn-jobset-registry
             spawn-gc-root-cleaner
+            spawn-database-cleaner
 
             lookup-jobset
             register-jobset
@@ -972,3 +973,17 @@ information about derivations that are still needed by queued builds."
        (sleep period)
        (loop))))
   #t)
+
+(define* (spawn-database-cleaner evaluation-max-age
+                                 #:optional (period (* 3600 24 7)))
+  "Spawn an agent that, every PERIOD seconds, removes evaluations older than
+EVALUATION-MAX-AGE seconds along with their builds."
+  (spawn-fiber
+   (lambda ()
+     (log-info "evaluations older than ~as will be deleted every ~as"
+               evaluation-max-age period)
+     (sleep (random period))
+     (let loop ()
+       (db-remove-old-evaluations evaluation-max-age)
+       (sleep period)
+       (loop)))))
