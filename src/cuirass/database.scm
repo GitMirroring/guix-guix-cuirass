@@ -184,7 +184,6 @@
             db-get-builds
             db-get-build
             db-get-events
-            db-delete-events-with-ids-<=-to
             db-get-pending-derivations
             db-get-pending-build
             db-get-checkouts
