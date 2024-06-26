@@ -1046,6 +1046,15 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
 
        (build-current-status (db-get-build drv)))))
 
+  (test-equal "db-remove-old-evaluations"
+    (delv 1 (map evaluation-id (db-get-evaluations 100)))
+    (with-fibers
+     (with-db-connection db
+       (exec-query db "UPDATE Evaluations SET timestamp = 777 WHERE id = 1;"))
+     ;; The call below should delete evaluation 1 and nothing else.
+     (db-remove-old-evaluations (* 24 3600 30))
+     (map evaluation-id (db-get-evaluations 100))))
+
   (test-assert "db-close"
     (begin
       (false-if-exception (delete-file tmp-mail))

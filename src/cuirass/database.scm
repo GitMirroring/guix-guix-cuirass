@@ -153,6 +153,7 @@
             evaluation-status
             db-add-evaluation
             db-abort-pending-evaluations
+            db-remove-old-evaluations
             db-set-evaluation-status
             db-set-evaluation-time
             build-status
@@ -1984,6 +1985,18 @@ ORDER BY Evaluations.id ASC;"))
                       (checkout-time (number checkouttime))
                       (completion-time (number evaltime)))
                      summary)))))))
+
+(define (db-remove-old-evaluations age)
+  "Delete evaluations older than AGE seconds along with all their builds and
+jobs.  This operation can take time as it needs to update indexes."
+  (with-db-connection db
+    (log-info "deleting evaluations older than ~as" age)
+    (let ((deleted (exec-query/bind db "\
+DELETE FROM Evaluations
+WHERE timestamp > 0
+  AND (extract(epoch from now())::int - timestamp) > " age ";")))
+      (log-info "deleted ~a evaluations older than ~as"
+                deleted age))))
 
 (define (db-get-builds-query-min filters)
   "Return the smallest build row identifier matching QUERY."
