@@ -263,25 +263,27 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
 
   (test-assert "db-register-builds"
     (with-fibers
-      (let ((drv "/test.drv"))
-        (db-register-builds
-         (list (build (job-name "test")
-                      (evaluation-id 2)
-                      (specification-name "whatever")
-                      (derivation drv)
-                      (system "x86_64-linux")
-                      (nix-name "test")
-                      (log "log")
-                      (outputs
-                       (list (output
-                              (name "foo")
-                              (derivation drv)
-                              (item (string-append drv ".output")))
-                             (output
-                              (name "foo2")
-                              (derivation drv)
-                              (item (string-append drv ".output.2")))))))
-         (db-get-specification "guix")))))
+     (let ((drv "/test.drv"))
+       (for-each (lambda (evaluation)
+                   (db-register-builds
+                    (list (build (job-name "test")
+                                 (evaluation-id evaluation)
+                                 (specification-name "whatever")
+                                 (derivation drv)
+                                 (system "x86_64-linux")
+                                 (nix-name "test")
+                                 (log "log")
+                                 (outputs
+                                  (list (output
+                                         (name "foo")
+                                         (derivation drv)
+                                         (item (string-append drv ".output")))
+                                        (output
+                                         (name "foo2")
+                                         (derivation drv)
+                                         (item (string-append drv ".output.2")))))))
+                    (db-get-specification "guix")))
+                 '(2 3)))))
 
   (test-assert "db-get-jobs"
     (with-fibers
@@ -446,7 +448,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
               (evaluation-summary-status summary)))))
 
   (test-equal "db-get-evaluations-absolute-summary"
-    '((0 1 0 0) (0 0 0 0) (0 1 0 0))
+    '((0 1 0 0) (0 1 0 0) (0 1 0 0))
     (with-fibers
       (let* ((evaluations
               (db-get-evaluations-build-summary "guix" 3 #f #f))

@@ -1959,12 +1959,12 @@ SUM(CASE WHEN Jobs.status > 0 THEN 1 ELSE 0 END) AS failed,
 SUM(CASE WHEN Jobs.status < 0 THEN 1 ELSE 0 END) AS scheduled,
 SUM(CASE WHEN (Builds.status > 0 AND Builds.weather = " (build-weather new-failure) ")\
     THEN 1 ELSE 0 END) as newfailures
-FROM Evaluations
-LEFT JOIN Jobs
+FROM Jobs
+LEFT JOIN Evaluations
 ON Jobs.evaluation = Evaluations.id
 LEFT JOIN Builds
 ON Builds.id = Jobs.build
-WHERE Evaluations.id = ANY(" eval-ids ")
+WHERE Jobs.evaluation = ANY(" eval-ids ")
 GROUP BY Evaluations.id
 ORDER BY Evaluations.id ASC;"))
                (summary '()))
