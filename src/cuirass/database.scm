@@ -1950,7 +1950,8 @@ ORDER BY Evaluations.id ASC;"))
 
   (with-db-connection db
     (let loop ((rows
-                (exec-query/bind db  "SELECT
+                (with-timing-check "getting evaluations absolute summaries"
+                  (exec-query/bind db  "SELECT
 Evaluations.id, Evaluations.status,
 Evaluations.timestamp, Evaluations.checkouttime, Evaluations.evaltime,
 SUM(CASE WHEN Jobs.status > -100 THEN 1 ELSE 0 END) as total,
@@ -1966,7 +1967,11 @@ LEFT JOIN Builds
 ON Builds.id = Jobs.build
 WHERE Jobs.evaluation = ANY(" eval-ids ")
 GROUP BY Evaluations.id
-ORDER BY Evaluations.id ASC;"))
+ORDER BY Evaluations.id ASC;")
+
+                  ;; This query is used for the home page so it has to be
+                  ;; reasonably fast.
+                  #:threshold 5))
                (summary '()))
       (match rows
         (() (reverse summary))
