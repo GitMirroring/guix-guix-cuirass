@@ -1899,7 +1899,8 @@ GROUP BY Evaluations.specification;") ))
 (define (db-get-evaluation-summary id)
   (with-db-connection db
     (match (expect-one-row
-            (exec-query/bind db "
+            (with-timing-check "getting evaluation summary"
+              (exec-query/bind db "
 SELECT Evaluations.id, Evaluations.status, Evaluations.timestamp,
 Evaluations.checkouttime, Evaluations.evaltime,
 SUM(CASE WHEN B.status > -100 THEN 1 ELSE 0 END) as total,
@@ -1915,7 +1916,8 @@ LEFT JOIN Evaluations
 ON Jobs.evaluation = Evaluations.id
 WHERE Jobs.evaluation = " id "
 GROUP BY Evaluations.id
-ORDER BY Evaluations.id ASC;"))
+ORDER BY Evaluations.id ASC;")
+              #:threshold 4))
       ((id status timestamp checkouttime evaltime
            total succeeded failed scheduled newfailures)
        (evaluation-summary
