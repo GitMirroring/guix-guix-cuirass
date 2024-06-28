@@ -314,7 +314,7 @@ Hydra format."
 
   (html-page
    (string-append "Evaluation " (number->string id)
-                  " — " specification)
+                  " | " specification)
    (evaluation-build-table evaluation
                            #:channels channels
                            #:checkouts checkouts
@@ -411,7 +411,7 @@ Hydra format."
                            (string=? name (worker-machine worker)))
                          (db-get-workers))))
     (html-page
-     (string-append name " — Machine Status")
+     (string-append name " | Machine Status")
      (machine-status name workers
                      (map (lambda (worker)
                             (filter (lambda (build)
@@ -507,7 +507,7 @@ passed, only display JOBS targeting this SYSTEM."
          (next (db-get-next-eval evaluation-id)))
     (html-page
      (string-append "Evaluation " (number->string evaluation-id)
-                    " — " spec-name " — Dashboard")
+                    " | " spec-name " | Dashboard")
      (evaluation-dashboard (db-get-evaluation evaluation-id)
                            systems
                            #:channels channels
@@ -920,7 +920,7 @@ bogus reply is received, return DEFAULT."
        (respond-html
         (html-page
          (string-append "Jobset " name
-                        " — Edit Specification")
+                        " | Edit Specification")
          (specification-edit spec)
          '()))))
 
@@ -969,8 +969,8 @@ bogus reply is received, return DEFAULT."
            (respond-html
             (html-page
              (string-append "Build " (number->string id)
-                            " — " (build-nix-name build)
-                            " — " (build-specification-name build))
+                            " | " (build-nix-name build)
+                            " | " (build-specification-name build))
              (build-details build dependencies products history
                             #:channels (specification-channels spec)
                             #:checkouts checkouts
@@ -993,9 +993,9 @@ bogus reply is received, return DEFAULT."
        (if (and log (file-exists? log))
            (respond-html
             (html-page
-             (string-append "Log — Build " (number->string id)
-                            " — " (build-nix-name build)
-                            " — " (build-specification-name build))
+             (string-append "Log | Build " (number->string id)
+                            " | " (build-nix-name build)
+                            " | " (build-specification-name build))
              (pretty-build-log id)
              `(((#:name . ,(string-append "Build #" (number->string id)))
                 (#:link
