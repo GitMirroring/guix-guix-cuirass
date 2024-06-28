@@ -1908,11 +1908,13 @@ SUM(CASE WHEN B.status > 0 THEN 1 ELSE 0 END) as failed,
 SUM(CASE WHEN B.status < 0 THEN 1 ELSE 0 END) as scheduled,
 SUM(CASE WHEN (B.status > 0 AND B.weather = " (build-weather new-failure) ")\
     THEN 1 ELSE 0 END) as newfailures
-FROM Evaluations
-LEFT JOIN Builds as B
-ON B.evaluation = Evaluations.id
-WHERE Evaluations.id = " id
-"GROUP BY Evaluations.id
+FROM Jobs
+LEFT JOIN Builds AS B
+ON B.evaluation = Jobs.evaluation
+LEFT JOIN Evaluations
+ON Jobs.evaluation = Evaluations.id
+WHERE Jobs.evaluation = " id "
+GROUP BY Evaluations.id
 ORDER BY Evaluations.id ASC;"))
       ((id status timestamp checkouttime evaltime
            total succeeded failed scheduled newfailures)
