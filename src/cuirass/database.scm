@@ -1897,6 +1897,8 @@ GROUP BY Evaluations.specification;") ))
   (completion-time evaluation-summary-completion-time))
 
 (define (db-get-evaluation-summary id)
+  "Return the evaluation summary for evaluation ID, or #f if there is no such
+evaluation."
   (with-db-connection db
     (match (expect-one-row
             (with-timing-check "getting evaluation summary"
@@ -1931,7 +1933,22 @@ ORDER BY Evaluations.id ASC;")
         (failed (or (string->number failed) 0))
         (newly-failed (or (string->number newfailures) 0))
         (scheduled (or (string->number scheduled) 0))))
-      (_ #f))))
+      (_
+       (let ((evaluation (db-get-evaluation id)))
+         (and evaluation
+              ;; This evaluation exists but has zero jobs, for instance
+              ;; because it's in progress.
+              (evaluation-summary
+               (id id)
+               (status (evaluation-current-status evaluation))
+               (start-time (evaluation-start-time evaluation))
+               (checkout-time (evaluation-checkout-time evaluation))
+               (completion-time (evaluation-completion-time evaluation))
+               (succeeded 0)
+               (failed 0)
+               (newly-failed 0)
+               (scheduled 0)
+               (total 0))))))))
 
 (define (db-get-evaluation-absolute-summary evaluation)
   (expect-one-row
