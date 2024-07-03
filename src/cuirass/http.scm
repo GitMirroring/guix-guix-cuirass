@@ -1223,7 +1223,7 @@ bogus reply is received, return DEFAULT."
                                     (number->string evaluation-id)))
            (respond-not-found "/eval/latest"))))
 
-    (('GET "eval" id)
+    (('GET "eval" (= string->number (? integer? id)))
      (let* ((params (request-parameters request))
             (status (assq-ref params 'status))
             (paginate? (let ((arg (assq-ref params 'paginate)))
