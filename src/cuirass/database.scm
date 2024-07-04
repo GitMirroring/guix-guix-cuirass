@@ -1728,9 +1728,9 @@ FROM Evaluations WHERE id = " id)
      (evaluation (id (string->number id))
                  (specification-name specification)
                  (status (string->number status))
-                 (completion-time (string->number timestamp))
+                 (completion-time (string->number evaltime))
                  (checkout-time (string->number checkouttime))
-                 (start-time (string->number evaltime))))))
+                 (start-time (string->number timestamp))))))
 
 (define* (db-get-evaluations limit
                              #:optional spec)
