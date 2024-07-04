@@ -1900,55 +1900,33 @@ GROUP BY Evaluations.specification;") ))
   "Return the evaluation summary for evaluation ID, or #f if there is no such
 evaluation."
   (with-db-connection db
-    (match (expect-one-row
-            (with-timing-check "getting evaluation summary"
-              (exec-query/bind db "
-SELECT Evaluations.id, Evaluations.status, Evaluations.timestamp,
-Evaluations.checkouttime, Evaluations.evaltime,
+    (let ((evaluation (db-get-evaluation id)))
+      (and evaluation
+           (match (expect-one-row
+                   (with-timing-check "getting evaluation summary"
+                     (exec-query/bind db "
+SELECT
 SUM(CASE WHEN B.status > -100 THEN 1 ELSE 0 END) as total,
 SUM(CASE WHEN B.status = 0 THEN 1 ELSE 0 END) as succeeded,
 SUM(CASE WHEN B.status > 0 THEN 1 ELSE 0 END) as failed,
 SUM(CASE WHEN B.status < 0 THEN 1 ELSE 0 END) as scheduled,
 SUM(CASE WHEN (B.status > 0 AND B.weather = " (build-weather new-failure) ")\
     THEN 1 ELSE 0 END) as newfailures
-FROM Jobs
-LEFT JOIN Builds AS B
-ON B.evaluation = Jobs.evaluation
-LEFT JOIN Evaluations
-ON Jobs.evaluation = Evaluations.id
-WHERE Jobs.evaluation = " id "
-GROUP BY Evaluations.id
-ORDER BY Evaluations.id ASC;")
-              #:threshold 4))
-      ((id status timestamp checkouttime evaltime
-           total succeeded failed scheduled newfailures)
-       (evaluation-summary
-        (id (string->number id))
-        (status (string->number status))
-        (total (or (string->number total) 0))
-        (start-time (string->number timestamp))
-        (checkout-time (string->number checkouttime))
-        (completion-time (string->number evaltime))
-        (succeeded (or (string->number succeeded) 0))
-        (failed (or (string->number failed) 0))
-        (newly-failed (or (string->number newfailures) 0))
-        (scheduled (or (string->number scheduled) 0))))
-      (_
-       (let ((evaluation (db-get-evaluation id)))
-         (and evaluation
-              ;; This evaluation exists but has zero jobs, for instance
-              ;; because it's in progress.
+FROM Builds AS B
+WHERE B.evaluation = " id ";")
+                     #:threshold 4))
+             ((total succeeded failed scheduled newfailures)
               (evaluation-summary
                (id id)
                (status (evaluation-current-status evaluation))
                (start-time (evaluation-start-time evaluation))
                (checkout-time (evaluation-checkout-time evaluation))
                (completion-time (evaluation-completion-time evaluation))
-               (succeeded 0)
-               (failed 0)
-               (newly-failed 0)
-               (scheduled 0)
-               (total 0))))))))
+               (total (or (and=> total string->number) 0))
+               (succeeded (or (and=> succeeded string->number) 0))
+               (failed (or (and=> failed string->number) 0))
+               (newly-failed (or (and=> newfailures string->number) 0))
+               (scheduled (or (and=> scheduled string->number) 0)))))))))
 
 (define (db-get-evaluation-absolute-summary evaluation)
   (expect-one-row
