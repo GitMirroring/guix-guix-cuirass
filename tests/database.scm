@@ -261,18 +261,6 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
     (with-fibers
       (db-get-time-since-previous-eval "guix")))
 
-  (test-equal "db-get-evaluation-summary empty"
-    '(0 0 0 0)
-    ;; At this point evaluation 3 has zero jobs and zero builds.  Make sure
-    ;; 'db-get-evaluation-summary' returns an evaluation summary nonetheless.
-    (with-fibers
-     (let* ((summary (db-get-evaluation-summary 3))
-            (total (evaluation-summary-total summary))
-            (succeeded (evaluation-summary-succeeded summary))
-            (failed (evaluation-summary-failed summary))
-            (scheduled (evaluation-summary-scheduled summary)))
-       (list total succeeded failed scheduled))))
-
   (test-assert "db-register-builds"
     (with-fibers
      (let ((drv "/test.drv"))
@@ -295,7 +283,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
                                          (derivation drv)
                                          (item (string-append drv ".output.2")))))))
                     (db-get-specification "guix")))
-                 '(2 3)))))
+                 '(2)))))
 
   (test-assert "db-get-jobs"
     (with-fibers
@@ -460,7 +448,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
               (evaluation-summary-status summary)))))
 
   (test-equal "db-get-evaluations-absolute-summary"
-    '((0 1 0 0) (0 1 0 0) (0 1 0 0))
+    '((0 1 0 0) (0 0 0 0) (0 1 0 0))
     (with-fibers
       (let* ((evaluations
               (db-get-evaluations-build-summary "guix" 3 #f #f))
@@ -522,6 +510,19 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
              (newly-failed (evaluation-summary-newly-failed summary))
              (scheduled (evaluation-summary-scheduled summary)))
         (list total succeeded failed newly-failed scheduled))))
+
+
+  (test-equal "db-get-evaluation-summary empty"
+    '(0 0 0 0)
+    ;; At this point evaluation 3 has zero jobs and zero builds.  Make sure
+    ;; 'db-get-evaluation-summary' returns an evaluation summary nonetheless.
+    (with-fibers
+     (let* ((summary (db-get-evaluation-summary 3))
+            (total (evaluation-summary-total summary))
+            (succeeded (evaluation-summary-succeeded summary))
+            (failed (evaluation-summary-failed summary))
+            (scheduled (evaluation-summary-scheduled summary)))
+       (list total succeeded failed scheduled))))
 
   (test-equal "db-get-builds-query-min"
     '(1)
