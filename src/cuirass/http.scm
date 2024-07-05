@@ -838,7 +838,7 @@ bogus reply is received, return DEFAULT."
       #:body ""))
 
     (('GET "admin" "specifications" "activate" name)
-     (if (call-bridge `(activate-jobset ,name)
+     (if (call-bridge `(activate-jobset ,(string->symbol name))
                       bridge)
          (let ((location (string-append "/jobset/" name)))
            (respond
@@ -1201,7 +1201,7 @@ bogus reply is received, return DEFAULT."
                            bridge)))
         (html-page
          (string-append "Jobset " (symbol->string name))
-         (evaluation-info-table name
+         (evaluation-info-table (symbol->string name)
                                 evaluations
                                 evaluation-id-min
                                 evaluation-id-max
