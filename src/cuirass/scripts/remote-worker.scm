@@ -21,7 +21,8 @@
   #:use-module (fibers)
   #:use-module (fibers channels)
   #:autoload   (cuirass base) (spawn-gc-root-cleaner)
-  #:autoload   (cuirass store) (build-derivations&
+  #:autoload   (cuirass store) (ensure-store-items
+                                build-derivations&
                                 register-gc-roots
                                 %gc-root-directory)
   #:use-module (cuirass logging)
@@ -236,33 +237,39 @@ still be substituted."
                           #:build-cores parallelism
                           #:timeout timeout
                           #:max-silent max-silent)
-      (reply (build-started-message drv name))
-      (guard (c ((store-protocol-error? c)
-                 (log-info (G_ "~a: derivation `~a' build failed: ~a")
-                           name drv (store-protocol-error-message c))
-                 (reply (build-failed-message drv local-publish-url)))
-                (else
-                 ;; We might get '&nar-error' or EPIPE when the 'cuirass
-                 ;; remote-server' process terminates prematurely.
-                 (log-error
-                  (G_ "~a: unexpected error while building '~a': ~s")
-                  name drv c)
-                 (reply (build-failed-message drv local-publish-url))))
-        (let ((port finish (build-derivations& store (list drv))))
-          (catch #t
-            (lambda ()
-              (send-log address log-port drv port))
-            (lambda args
-              (log-error (G_ "could not send ~a log to ~a:~a; discarding it")
-                         drv address log-port)
-              (dump-port port (%make-void-port "w"))))
-          (close-port port)
-          (finish)
 
-          (log-info (G_ "~a: derivation ~a build succeeded.")
-                    name drv)
-          (register-gc-roots drv)
-          (reply (build-succeeded-message drv local-publish-url)))))))
+      ;; Before building DRV, try hard to retrieve it.  Send a "build started"
+      ;; message only when DRV could actually be retrieved.
+      (if (ensure-store-items store (list drv))
+          (begin
+            (reply (build-started-message drv name))
+            (guard (c ((store-protocol-error? c)
+                       (log-info (G_ "~a: derivation `~a' build failed: ~a")
+                                 name drv (store-protocol-error-message c))
+                       (reply (build-failed-message drv local-publish-url)))
+                      (else
+                       ;; We might get '&nar-error' or EPIPE when the 'cuirass
+                       ;; remote-server' process terminates prematurely.
+                       (log-error
+                        (G_ "~a: unexpected error while building '~a': ~s")
+                        name drv c)
+                       (reply (build-failed-message drv local-publish-url))))
+              (let ((port finish (build-derivations& store (list drv))))
+                (catch #t
+                  (lambda ()
+                    (send-log address log-port drv port))
+                  (lambda args
+                    (log-error (G_ "could not send ~a log to ~a:~a; discarding it")
+                               drv address log-port)
+                    (dump-port port (%make-void-port "w"))))
+                (close-port port)
+                (finish)
+
+                (log-info (G_ "~a: derivation ~a build succeeded.")
+                          name drv)
+                (register-gc-roots drv)
+                (reply (build-succeeded-message drv local-publish-url)))))
+          (log-error "~a cannot be fetched; not building it" drv)))))
 
 (define* (run-command command server
                       #:key
