@@ -1033,6 +1033,19 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
                    (list (db-get-previous-successful-build last)
                          (db-get-first-build-failure last))))))))
 
+  (test-equal "db-add-evaluation with wrong spec name"
+    '(psql-query-error guix)
+    (with-fibers
+     (catch #t
+       (lambda ()
+         (db-add-evaluation "does-not-exist"
+                            (make-dummy-instances "123" "456")))
+       (lambda (key . args)
+         ;; Make sure the database connection is still usable, that there's no
+         ;; stale transaction.
+         (list key
+               (specification-name (db-get-specification "guix")))))))
+
   (test-equal "db-register-builds, canceled build is rescheduled"
     (build-status scheduled)
     (with-fibers

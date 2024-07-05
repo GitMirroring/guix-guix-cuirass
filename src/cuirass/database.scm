@@ -34,6 +34,7 @@
   #:use-module (guix channels)
   #:use-module (squee)
   #:use-module ((fibers scheduler) #:select (current-scheduler))
+  #:use-module ((ice-9 control) #:select (let/ec))
   #:use-module (ice-9 match)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
@@ -421,12 +422,28 @@ closed once EXP... has been evaluated."
                  (db-close (current-db))
                  result)))))))
 
-(define-syntax-rule (with-transaction exp ...)
-  "Evalute EXP within an SQL transaction."
-  (with-db-connection db
-    (exec-query db "BEGIN TRANSACTION;")
-    exp ...
-    (exec-query db "COMMIT;")))
+(define-syntax with-transaction
+  (syntax-rules ()
+    "Evalute EXP within an SQL transaction; roll it back when an exception is
+thrown.  Bind ROLLBACK to a procedure that rolls back the transaction and
+performs a non-local exit to return its argument."
+    ((_ db #:rollback rollback exp ...)
+     (let/ec return
+       (let ((rollback (lambda result
+                         (exec-query db "ROLLBACK;")
+                         (apply return result))))
+         (exec-query db "BEGIN TRANSACTION;")
+         (with-exception-handler (lambda (exception)
+                                   (exec-query db "ROLLBACK;")
+                                   (raise-exception exception))
+           (lambda ()
+             (call-with-values (lambda () exp ...)
+               (lambda result
+                 (exec-query db "COMMIT;")
+                 (apply values result))))
+           #:unwind? #t))))
+    ((_ db exp ...)
+     (with-transaction db #:rollback whatever exp ...))))
 
 (define (read-sql-file file-name)
   "Return a string containing SQL instructions from FILE-NAME."
@@ -653,26 +670,25 @@ Otherwise, return #f."
     (or timestamp (time-second (current-time time-utc))))
 
   (with-db-connection db
-    (exec-query db "BEGIN TRANSACTION;")
-    (let* ((eval-id
-            (match (expect-one-row
-                    (exec-query/bind db "\
+    (with-transaction db
+      #:rollback rollback
+      (let* ((eval-id
+              (match (expect-one-row
+                      (exec-query/bind db "\
 INSERT INTO Evaluations (specification, status, timestamp,
 checkouttime, evaltime)
 VALUES (" spec-name "," (evaluation-status started) ","
 now "," checkouttime "," evaltime ")
 RETURNING id;"))
-              ((id) (string->number id))))
-           (new-instances (filter-map
-                           (lambda (instance)
-                             (db-add-checkout spec-name eval-id instance
-                                              #:timestamp timestamp))
-                           instances)))
-      (if (null? new-instances)
-          (begin (exec-query db "ROLLBACK;")
-                 #f)
-          (begin (exec-query db "COMMIT;")
-                 eval-id)))))
+                ((id) (string->number id))))
+             (new-instances (filter-map
+                             (lambda (instance)
+                               (db-add-checkout spec-name eval-id instance
+                                                #:timestamp timestamp))
+                             instances)))
+        (if (null? new-instances)
+            (rollback #f)
+            eval-id)))))
 
 (define (db-abort-pending-evaluations)
   (with-db-connection db
@@ -1177,13 +1193,12 @@ UPDATE Builds SET status = " (build-status scheduled)
     (log-info "Registering builds for evaluation~{ ~a~}."
               (delete-duplicates
                (map build-evaluation-id builds)))
-    (exec-query db "BEGIN TRANSACTION;")
-    (let ((builds (filter-map register builds)))
-      ;; Register build dependencies after registering all the evaluation
-      ;; derivations.
-      (for-each register-dependencies builds)
-      (exec-query db "COMMIT;")
-      #t)))
+    (with-transaction db
+      (let ((builds (filter-map register builds)))
+        ;; Register build dependencies after registering all the evaluation
+        ;; derivations.
+        (for-each register-dependencies builds)
+        #t))))
 
 (define (db-get-last-status drv)
   "Return the status of the last completed build with the same 'job_name' and
