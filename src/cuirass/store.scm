@@ -22,6 +22,8 @@
   #:autoload   (guix derivations) (build-derivations
                                    derivation-path->output-paths)
   #:use-module ((guix config) #:select (%state-directory))
+  #:autoload   (cuirass logging) (log-info log-warning log-error)
+  #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-34)
   #:use-module (ice-9 match)
   #:autoload   (ice-9 rdelim) (read-line)
@@ -30,6 +32,7 @@
   #:export (non-blocking-port
             with-store/non-blocking
             process-build-log
+            ensure-store-items
             build-derivations&
 
             register-gc-root
@@ -149,6 +152,34 @@ does.  Return the result of the last call to PROC."
        state)
       ((? string? line)
        (loop (process-line line state))))))
+
+(define* (ensure-store-items store lst
+                             #:key (max-retries 10))
+  "Try really hard to ensure all the store items in LST are available locally,
+substituting them as necessary.  Retry up to MAX-RETRIES times upon
+'ensure-path' failures.  Return false on failure."
+  (define (available-item? item)
+    (guard (c ((store-protocol-error? c)
+               (log-warning "failed to substitute ~a: ~a"
+                            item (store-protocol-error-message c))
+               #f))
+      (ensure-path store item)))
+
+  (let loop ((lst lst)
+             (iterations 0))
+    (if (< iterations max-retries)
+        (let ((lst (remove available-item? lst)))
+          (or (null? lst)
+              (let ((delay (+ 60 (* iterations 30))))
+                (log-info "retrying substitution of ~a items in ~as"
+                          (length lst) delay)
+                (sleep delay)
+                (loop lst (+ 1 iterations)))))
+        (begin
+          (log-error "failed to substitute the following items after \
+~a retries:~{ ~a~}"
+                     max-retries lst)
+          #f))))
 
 (define (build-derivations& store lst)
   "Like 'build-derivations' but return two values: a file port from which to
