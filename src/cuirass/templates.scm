@@ -1091,12 +1091,12 @@ NAME have been checked; it is #f when that information is unavailable."
                (a (@ (class "btn btn-info mx-2")
                      (href ,(string-append
                              "/admin/specifications/activate/"
-                             name)))
+                             (symbol->string name))))
                   "Activate")
                (a (@ (class "btn btn-danger mx-2")
                      (href ,(string-append
                              "/admin/specifications/delete/"
-                             name)))
+                             (symbol->string name))))
                   "Delete")))
 
     (table
