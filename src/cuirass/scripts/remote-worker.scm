@@ -21,7 +21,7 @@
   #:use-module (fibers)
   #:use-module (fibers channels)
   #:autoload   (cuirass base) (spawn-gc-root-cleaner)
-  #:autoload   (cuirass store) (ensure-store-items
+  #:autoload   (cuirass store) (ensure-path/retry
                                 build-derivations&
                                 register-gc-roots
                                 %gc-root-directory)
@@ -240,7 +240,7 @@ still be substituted."
 
       ;; Before building DRV, try hard to retrieve it.  Send a "build started"
       ;; message only when DRV could actually be retrieved.
-      (if (ensure-store-items store (list drv))
+      (if (ensure-path/retry store drv)
           (begin
             (reply (build-started-message drv name))
             (guard (c ((store-protocol-error? c)

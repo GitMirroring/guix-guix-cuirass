@@ -33,7 +33,7 @@
   #:export (non-blocking-port
             with-store/non-blocking
             process-build-log
-            ensure-store-items
+            ensure-path/retry
             build-derivations&
 
             register-gc-root
@@ -154,10 +154,10 @@ does.  Return the result of the last call to PROC."
       ((? string? line)
        (loop (process-line line state))))))
 
-(define* (ensure-store-items store lst
-                             #:key (max-retries 10))
-  "Try really hard to ensure all the store items in LST are available locally,
-substituting them as necessary.  Retry up to MAX-RETRIES times upon
+(define* (ensure-path/retry store item
+                            #:key (max-retries 10))
+  "Try really hard to ensure ITEM is available locally,
+substituting it as necessary.  Retry up to MAX-RETRIES times upon
 'ensure-path' failures.  Return false on failure."
   (define (available-item? item)
     (guard (c ((store-protocol-error? c)
@@ -166,21 +166,21 @@ substituting them as necessary.  Retry up to MAX-RETRIES times upon
                #f))
       (ensure-path store item)))
 
-  (let loop ((lst lst)
-             (iterations 0))
-    (if (< iterations max-retries)
-        (let ((lst (remove available-item? lst)))
-          (or (null? lst)
-              (let ((delay (+ 60 (* iterations 30))))
-                (log-info "retrying substitution of ~a items in ~as"
-                          (length lst) delay)
-                (sleep delay)
-                (loop lst (+ 1 iterations)))))
-        (begin
-          (log-error "failed to substitute the following items after \
-~a retries:~{ ~a~}"
-                     max-retries lst)
-          #f))))
+  (let loop ((iterations 0))
+    (or (available-item? item)
+        (if (< iterations max-retries)
+            (let ((delay (+ 60 (* iterations 30))))
+              ;; 'guix substitute' maintains a narinfo cache, with a default
+              ;; TTL of 10mn for negative lookups.
+              (log-info "retrying substitution of ~a in ~as"
+                        item delay)
+              (sleep delay)
+              (loop (+ 1 iterations)))
+            (begin
+              (log-error "failed to substitute ~a after \
+~a retries"
+                         item max-retries)
+              #f)))))
 
 (define (build-derivations& store lst)
   "Like 'build-derivations' but return two values: a file port from which to
