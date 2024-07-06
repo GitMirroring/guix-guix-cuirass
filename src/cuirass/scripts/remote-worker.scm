@@ -310,7 +310,7 @@ command.  REPLY is a procedure that can be used to reply to this server."
        (let loop ()
          (log-info (G_ "~a: ping ~a.") (worker-name worker) endpoint)
          (ping socket)
-         (sleep 60)
+         (sleep (quotient (%worker-timeout) 2))
          (loop))))))
 
 (define (low-disk-space?)
