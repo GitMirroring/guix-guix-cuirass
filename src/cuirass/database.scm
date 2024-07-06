@@ -2240,8 +2240,11 @@ WHERE status = -1 AND
       (unless (zero? restarted)
         (log-info "restarted ~a builds that were on unresponsive workers"
                   restarted)))
-    (exec-query/bind db "DELETE FROM Workers WHERE
+
+    (let ((removed (exec-query/bind db "DELETE FROM Workers WHERE
 (extract(epoch from now())::int - last_seen) > " timeout ";")))
+      (unless (zero? removed)
+        (log-info "removed ~a unresponsive workers" removed)))))
 
 (define (db-clear-workers)
   "Remove all workers from Workers table."
