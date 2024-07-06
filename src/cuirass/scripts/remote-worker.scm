@@ -579,6 +579,6 @@ exiting."
              (while #t
                (sleep 1800)
                (log-info "worker's alive")))
-           #:hz 0
-           #:parallelism (min (current-processor-count) 4)
+           #:hz 10
+           #:parallelism (min (current-processor-count) 8)
            #:drain? #t))))))
