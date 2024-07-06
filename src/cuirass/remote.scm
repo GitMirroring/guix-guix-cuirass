@@ -78,6 +78,7 @@
             build-request-message
             no-build-message
             build-started-message
+            build-rejected-message
             build-failed-message
             build-succeeded-message
             worker-ping
@@ -530,6 +531,10 @@ parts."
 (define (build-started-message drv worker)
   "Return a message that indicates that the build of DRV has started."
   `(build-started (drv ,drv) (worker ,worker)))
+
+(define (build-rejected-message drv worker)
+  "Return a message that indicates that the build of DRV has started."
+  `(build-rejected (drv ,drv) (worker ,worker)))
 
 (define* (build-failed-message drv url #:optional log)
   "Return a message that indicates that the build of DRV has failed."

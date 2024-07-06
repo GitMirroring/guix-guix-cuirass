@@ -515,6 +515,23 @@ FETCH-WORKER to download the build's output(s)."
                (db-update-build-worker! drv name)
                (db-update-build-status! drv (build-status started)
                                         #:log-file log-file)))
+            (`(build-rejected (drv ,drv) (worker ,name))
+             ;; Worker rejected the build, which might be either because the
+             ;; derivation is unavailable or because of a transient error.  In
+             ;; the latter case, reschedule it; in the former case, cancel it.
+             ;;
+             ;; XXX: 'file-exists?' is not accurate because DRV might be
+             ;; substitutable without being in the store, but it's a good
+             ;; cheap approximation.
+             (if (file-exists? drv)
+                 (begin
+                   (log-warning "~a: build rejected: ~a; rescheduling"
+                                name drv)
+                   (db-update-build-status! drv (build-status scheduled)))
+                 (begin
+                   (log-warning "~a: build rejected: ~a; canceling"
+                                name drv)
+                   (db-update-build-status! drv (build-status canceled)))))
             (_
              (log-warning "ignoring unrecognized message: ~s" command)))))
 

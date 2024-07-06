@@ -269,7 +269,9 @@ still be substituted."
                           name drv)
                 (register-gc-roots drv)
                 (reply (build-succeeded-message drv local-publish-url)))))
-          (log-error "~a cannot be fetched; not building it" drv)))))
+          (begin
+            (log-error "~a cannot be fetched; not building it" drv)
+            (reply (build-rejected-message drv name)))))))
 
 (define* (run-command command server
                       #:key
