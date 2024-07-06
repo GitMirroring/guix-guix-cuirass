@@ -44,7 +44,10 @@
   #:use-module (ice-9 suspendable-ports)
   #:autoload   (ice-9 threads) (current-processor-count)
   #:use-module (fibers)
+  #:use-module (fibers operations)
   #:use-module (fibers scheduler)
+  #:use-module (fibers timers)
+  #:use-module (fibers io-wakeup)
   #:export (worker
             worker?
             worker-name
@@ -93,6 +96,7 @@
             invalid-message-error?
             invalid-message-parts
             invalid-message-sender-address
+            timeout-error?
 
             remote-server-service-type))
 
@@ -451,7 +455,23 @@ the message."
   (message-parts  invalid-message-parts)
   (sender-address invalid-message-sender-address))
 
-(define* (receive-message socket #:key router?)
+;; Condition raised upon timeout.
+(define-condition-type &timeout-error &error
+  timeout-error?)
+
+(define* (wait-until-port-readable port #:optional timeout)
+  "Wait until PORT is readable.  If TIMEOUT is true, raise to '&timeout-error'
+after TIMEOUT seconds have expired if PORT still isn't readable."
+  (perform-operation
+   (if timeout
+       (choice-operation (wait-until-port-readable-operation port)
+                         (wrap-operation (sleep-operation timeout)
+                                         (lambda ()
+                                           (raise (condition
+                                                   (&timeout-error))))))
+       (wait-until-port-readable-operation port))))
+
+(define* (receive-message socket #:key router? timeout)
   "Read an sexp from SOCKET, a ZMQ socket, and return it.  Return the
 unspecified value when reading a message without payload.
 
@@ -460,7 +480,8 @@ prefix (the identity of the peer, as a bytevector), and return three values:
 the payload, the peer's identity (a bytevector), and the peer address.
 
 Raise to '&invalid-message-error' when receiving a message with unexpected
-parts."
+parts.  If TIMEOUT is true, raise to '&timeout-error' if nothing was received
+within TIMEOUT seconds."
   (let ((port (zmq-socket->port socket)))
     (let wait ()
       ;; Events are edge-triggered so before waiting, check whether there are
@@ -468,7 +489,7 @@ parts."
       ;; <https://lists.zeromq.org/pipermail/zeromq-dev/2016-May/030349.html>.
       (when (zero? (logand ZMQ_POLLIN
                            (zmq-get-socket-option socket ZMQ_EVENTS)))
-        ((current-read-waiter) port)
+        (wait-until-port-readable port timeout)
 
         ;; ZMQ_POLLIN might still be clear after epoll(2) has returned.
         ;; Per <http://api.zeromq.org/master:zmq-getsockopt>, "applications
