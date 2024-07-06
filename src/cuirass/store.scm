@@ -28,6 +28,7 @@
   #:use-module (ice-9 match)
   #:autoload   (ice-9 rdelim) (read-line)
   #:use-module (ice-9 threads)
+  #:use-module ((fibers) #:select (sleep))
   #:autoload   (fibers channels) (make-channel put-message get-message)
   #:export (non-blocking-port
             with-store/non-blocking
