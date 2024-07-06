@@ -319,10 +319,16 @@ command.  REPLY is a procedure that can be used to reply to this server."
       (< (free-disk-space (or (getenv "TMPDIR") "/tmp"))
          (%minimum-disk-space))))
 
-(define* (start-worker wrk serv #:key (parallelism (current-processor-count)))
+(define* (start-worker wrk serv
+                       #:key
+                       (parallelism (current-processor-count))
+                       (timeout 600))
   "Start a worker thread named NAME, reading commands from the DEALER socket
 and executing them.  The worker can reply on the same socket.  Each build
 process can use up to PARALLELISM cores."
+  (define &timeout (list 'timeout))
+  (define (timeout? x) (eq? &timeout x))
+
   (define (reply socket)
     (lambda (message)
       (send-message socket message)))
@@ -397,7 +403,11 @@ process can use up to PARALLELISM cores."
                (begin
                  (log-info (G_ "~a: request work.") (worker-name wrk))
                  (request-work socket worker)
-                 (match (receive-message socket)
+                 (match (guard (c ((timeout-error? c) &timeout))
+                          (receive-message socket #:timeout timeout))
+                   ((? timeout?)
+                    (log-warning "no reply after ~a seconds; retrying"
+                                 timeout))
                    ((? unspecified?)              ;server reconnect
                     (log-info (G_ "~a: received a bootstrap message.")
                               (worker-name wrk)))
