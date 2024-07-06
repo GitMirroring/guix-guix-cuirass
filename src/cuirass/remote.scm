@@ -148,7 +148,9 @@
   (random-string 8))
 
 (define %worker-timeout
-  (make-parameter 120))
+  ;; Number of seconds since its last ping after which a worker is considered
+  ;; unresponsive.
+  (make-parameter 180))
 
 
 ;;;
