@@ -2161,17 +2161,19 @@ SELECT specification, jobs from Dashboards WHERE id = " id ";"))
 
 (define (db-add-or-update-worker worker)
   "Insert WORKER into Worker table."
-  (with-db-connection db
-    (exec-query/bind db "\
+  (with-timing-check "updating worker table"
+    (with-db-connection db
+      (exec-query/bind db "\
 INSERT INTO Workers (name, address, machine, systems, last_seen)
 VALUES ("
-                     (worker-name worker) ", "
-                     (worker-address worker) ", "
-                     (worker-machine worker) ", "
-                     (string-join (worker-systems worker) ",") ", "
-                     (worker-last-seen worker) ")
+                       (worker-name worker) ", "
+                       (worker-address worker) ", "
+                       (worker-machine worker) ", "
+                       (string-join (worker-systems worker) ",") ", "
+                       (worker-last-seen worker) ")
 ON CONFLICT(name) DO UPDATE
-SET last_seen = " (worker-last-seen worker) ";")))
+SET last_seen = " (worker-last-seen worker) ";"))
+    #:threshold 2))
 
 (define (db-get-worker name)
   "Return the worker with the given NAME."
