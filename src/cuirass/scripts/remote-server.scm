@@ -397,12 +397,16 @@ messages: this is a \"work stealing\" strategy.
 When a message denoting a successful build is received, pass it on to
 FETCH-WORKER to download the build's output(s)."
   (define (update-worker! base-worker properties)
-    (let* ((worker* (worker
-                     (inherit (sexp->worker base-worker))
-                     (last-seen (current-time)))))
-      (log-debug (G_ "worker ~a is up and running (properties: ~s)")
-                 (worker-name worker*) properties)
-      (db-add-or-update-worker worker*)))
+    ;; Mark BASE-WORKER as alive in the database.  Do it in a separate fiber
+    ;; so the main 'receive-message' loop is reactive.
+    (spawn-fiber
+     (lambda ()
+       (let* ((worker* (worker
+                        (inherit (sexp->worker base-worker))
+                        (last-seen (current-time)))))
+         (log-debug (G_ "worker ~a is up and running (properties: ~s)")
+                    (worker-name worker*) properties)
+         (db-add-or-update-worker worker*)))))
 
   (let ((build-socket (zmq-create-socket %zmq-context ZMQ_ROUTER)))
 
