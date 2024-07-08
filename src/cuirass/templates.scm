@@ -801,10 +801,10 @@ the existing SPEC otherwise."
                      (start (build-start-time build))
                      (stop  (build-completion-time build)))
                  (cond
-                  ((and (> start 0) (> stop 0))
+                  ((and (> start 0) (> stop 0) (> stop start))
                    (string-append (number->string (- stop start))
                                   " seconds"))
-                  ((> start 0)
+                  ((and (> start 0) (> timestamp start))
                    (string-append (number->string (- timestamp start))
                                   " seconds"))
                   (else "—")))))
