@@ -2227,6 +2227,11 @@ Builds.starttime DESC, Builds.id DESC;"))
          (loop rest
                (cons (db-get-build (string->number id)) builds)))))))
 
+(define %build-submission-timeout
+  ;; Maximum number of second a build can be in "submitted" state before being
+  ;; switched back to "scheduled".
+  (* 30 60))
+
 (define (db-remove-unresponsive-workers timeout)
   "Remove the workers that are unresponsive since at least TIMEOUT seconds.
 Also restart the builds that are started on those workers."
@@ -2242,6 +2247,15 @@ WHERE status = -1 AND
       (unless (zero? restarted)
         (log-info "restarted ~a builds that were on unresponsive workers"
                   restarted)))
+
+    (let ((rescheduled (exec-query/bind db "UPDATE Builds
+SET status = " (build-status scheduled) "
+WHERE status = " (build-status submitted) " AND
+(extract(epoch from now())::int - starttime) > " %build-submission-timeout
+";")))
+      (unless (zero? rescheduled)
+        (log-info "rescheduled ~a builds that were submitted more than ~as ago"
+                  rescheduled %build-submission-timeout)))
 
     (let ((removed (exec-query/bind db "DELETE FROM Workers WHERE
 (extract(epoch from now())::int - last_seen) > " timeout ";")))
