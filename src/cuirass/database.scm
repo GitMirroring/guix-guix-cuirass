@@ -385,7 +385,8 @@ dynamic extent."
           (lambda () body ...))
         (define result
           (if (current-scheduler)                 ;fiber context?
-              (parameterize ((%db-connection-pool (make-resource-pool connections)))
+              (parameterize ((%db-connection-pool
+                              (make-resource-pool connections 'database)))
                 (thunk))
               (thunk)))
         (close)

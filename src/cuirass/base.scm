@@ -662,7 +662,7 @@ the ID of the new evaluation."
                            (max-parallel-evaluations
                             (current-processor-count)))
   (define pool
-    (make-resource-pool (iota max-parallel-evaluations)))
+    (make-resource-pool (iota max-parallel-evaluations) 'evaluations))
 
   (lambda ()
     (log-info "will perform up to ~a evaluations concurrently"

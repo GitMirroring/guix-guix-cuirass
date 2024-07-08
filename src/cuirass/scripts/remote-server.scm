@@ -329,7 +329,7 @@ directory."
     (make-atomic-box 0))
 
   (lambda ()
-    (let ((pool (make-resource-pool (iota max-parallel-downloads))))
+    (let ((pool (make-resource-pool (iota max-parallel-downloads) 'fetch)))
       (log-info "starting fetch worker with up to ~a concurrent downloads"
                 max-parallel-downloads)
 

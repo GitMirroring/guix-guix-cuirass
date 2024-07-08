@@ -59,7 +59,7 @@ value."
       ((_ symbol) value)
       ...)))
 
-(define (make-resource-pool resources)
+(define* (make-resource-pool resources #:optional name)
   "Return a channel implementing a pool over RESOURCES, a list of objects such
 as database connections.  The channel can then be passed to
 'with-resource-from-pool'."
@@ -69,26 +69,54 @@ as database connections.  The channel can then be passed to
   (spawn-fiber
    (lambda ()
      (let loop ((pool resources)
-                (waiters '()))
+                (waiters '())
+                (gets 0)
+                (contended 0))
        (match (get-message channel)
          (('get reply)
           (match pool
             (()
              (log-debug "queuing request on resource pool ~x"
                         (object-address channel))
-             (loop pool (cons reply waiters)))
+             (loop pool (cons reply waiters)
+                   (+ 1 gets) (+ 1 contended)))
             ((head . tail)
              (put-message reply head)
-             (loop tail waiters))))
+             (loop tail waiters
+                   (+ 1 gets) contended))))
          (('put resource)
           (match waiters
             (()
-             (loop (cons resource pool) waiters))
+             (loop (cons resource pool) waiters
+                   gets contended))
             ((rest ... reply)                     ;XXX: linear
              (put-message reply resource)
-             (loop pool rest))))))))
+             (loop pool rest
+                   gets contended))))
+         ('display-stats
+          (if (zero? gets)
+              (log-info "pool '~a' (~a) is unused"
+                        name
+                        (number->string (object-address channel) 16))
+              (log-info "pool '~a' (~a): ~a% contention (~a/~a)"
+                        name
+                        (number->string (object-address channel) 16)
+                        (inexact->exact (round (* 100. (/ contended gets))))
+                        contended gets))
+          (loop pool waiters gets contended))))))
+
+  (spawn-fiber
+   (lambda ()
+     (let loop ()
+       (sleep (* 15 60))
+       (display-resource-pool-statistics channel)
+       (loop))))
 
   channel)
+
+(define (display-resource-pool-statistics pool)
+  "Display statistics about POOL usage."
+  (put-message pool 'display-stats))
 
 (define (call-with-resource-from-pool pool proc)
   "Call PROC with a resource from POOL, blocking until a resource becomes
