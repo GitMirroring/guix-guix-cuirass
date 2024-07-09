@@ -55,7 +55,6 @@
             worker-machine
             worker-publish-url
             worker-systems
-            worker-last-seen
             worker->sexp
             sexp->worker
             generate-worker-name
@@ -114,23 +113,20 @@
   (machine        worker-machine)
   (publish-url    worker-publish-url
                   (default #f))
-  (systems        worker-systems)
-  (last-seen      worker-last-seen
-                  (default 0)))
+  (systems        worker-systems))
 
 (define (worker->sexp worker)
   "Return an sexp describing WORKER."
   (let ((name (worker-name worker))
         (address (worker-address worker))
         (machine (worker-machine worker))
-        (systems (worker-systems worker))
-        (last-seen (worker-last-seen worker)))
+        (systems (worker-systems worker)))
     `(worker
       (name ,name)
       (address ,address)
       (machine ,machine)
       (systems ,systems)
-      (last-seen ,last-seen))))
+      (last-seen 0))))                            ;unused
 
 (define (sexp->worker sexp)
   "Turn SEXP, an sexp as returned by 'worker->sexp', into a <worker> record."
@@ -139,13 +135,12 @@
               ('address address)
               ('machine machine)
               ('systems systems)
-              ('last-seen last-seen))
+              _ ...)
      (worker
       (name name)
       (address address)
       (machine machine)
-      (systems systems)
-      (last-seen last-seen)))))
+      (systems systems)))))
 
 (define (generate-worker-name)
   "Return the service name of the server."

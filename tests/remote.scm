@@ -23,6 +23,7 @@
                               'make-output
                               symbol)))
              (cuirass specification)
+             ((cuirass remote) #:select (worker-systems))
              (gnu packages base)
              (guix build utils)
              (guix channels)
@@ -31,6 +32,7 @@
              (guix monads)
              (guix packages)
              ((guix store) #:hide (build))
+             ((guix utils) #:select (%current-system))
              (tests common)
              (avahi)
              (avahi client)
@@ -196,10 +198,25 @@
                                            #vu8(4 5 6 7 8)))
       (zmq-close-socket socket)))
 
+  (test-equal "no workers"                        ;initially no workers
+    '()
+    (db-get-workers))
+
   (test-assert "remote-worker"
     (begin
       (start-worker)
       #t))
+
+  (test-equal "one worker"                      ;the new worker should show up
+    (list (list (%current-system)))
+    (let loop ((i 0))
+      (or (> i 9)
+          (match (db-get-workers)
+            (()                                   ;not ready yet?
+             (sleep 1)
+             (loop (+ i 1)))
+            (lst
+             (map worker-systems lst))))))
 
   (test-assert "build done"
     (retry

@@ -216,7 +216,7 @@
             db-get-worker
             db-get-workers
             db-worker-current-builds
-            db-remove-unresponsive-workers
+            db-remove-workers
             db-clear-workers
             db-clear-build-queue
             db-get-log-from-output
@@ -2170,10 +2170,10 @@ VALUES ("
                        (worker-name worker) ", "
                        (worker-address worker) ", "
                        (worker-machine worker) ", "
-                       (string-join (worker-systems worker) ",") ", "
-                       (worker-last-seen worker) ")
+                       (string-join (worker-systems worker) ",")
+                       ", 0)
 ON CONFLICT(name) DO UPDATE
-SET last_seen = " (worker-last-seen worker) ";"))
+SET last_seen = 0;"))
     #:threshold 2))
 
 (define (db-get-worker name)
@@ -2181,34 +2181,32 @@ SET last_seen = " (worker-last-seen worker) ";"))
   (with-db-connection db
     (match (expect-one-row
             (exec-query/bind db "
-SELECT name, address, machine, systems, last_seen from Workers
+SELECT name, address, machine, systems FROM Workers
 WHERE name = " name ";"))
-      ((name address machine systems last-seen)
+      ((name address machine systems)
        (worker
         (name name)
         (address address)
         (machine machine)
-        (systems (string-split systems #\,))
-        (last-seen (string->number last-seen))))
-      (else #f))))
+        (systems (string-split systems #\,))))
+      (_ #f))))
 
 (define (db-get-workers)
   "Return the workers in Workers table."
   (with-db-connection db
     (let loop ((rows (exec-query db "
-SELECT name, address, machine, systems, last_seen from Workers"))
+SELECT name, address, machine, systems FROM Workers"))
                (workers '()))
       (match rows
         (() (reverse workers))
-        (((name address machine systems last-seen)
+        (((name address machine systems)
           . rest)
          (loop rest
                (cons (worker
                       (name name)
                       (address address)
                       (machine machine)
-                      (systems (string-split systems #\,))
-                      (last-seen (string->number last-seen)))
+                      (systems (string-split systems #\,)))
                      workers)))))))
 
 (define (db-worker-current-builds)
@@ -2233,18 +2231,19 @@ Builds.starttime DESC, Builds.id DESC;"))
   ;; switched back to "scheduled".
   (* 30 60))
 
-(define (db-remove-unresponsive-workers timeout)
-  "Remove the workers that are unresponsive since at least TIMEOUT seconds.
-Also restart the builds that are started on those workers."
+(define (db-remove-workers names)
+  "Remove workers with any of the given NAMES.
+Also restart the builds that were started on those workers."
+  (define name-array
+    (string-append "{"
+                   (string-join (map object->string names) ",")
+                   "}"))
+
   (with-db-connection db
     ;; Restart the builds that are marked as started on those workers.
-    (let ((restarted (exec-query/bind db "
-UPDATE Builds SET status = -2, worker = null FROM
-(SELECT id FROM Workers LEFT JOIN Builds
-ON builds.worker = workers.name
-WHERE status = -1 AND
-(extract(epoch from now())::int - last_seen) > " timeout
-") AS expired WHERE builds.id = expired.id")))
+    (let* ((restarted (exec-query/bind db "\
+UPDATE Builds SET status = -2, worker = null
+WHERE worker = ANY(" name-array ");")))
       (unless (zero? restarted)
         (log-info "restarted ~a builds that were on unresponsive workers"
                   restarted)))
@@ -2258,8 +2257,8 @@ WHERE status = " (build-status submitted) " AND
         (log-info "rescheduled ~a builds that were submitted more than ~as ago"
                   rescheduled %build-submission-timeout)))
 
-    (let ((removed (exec-query/bind db "DELETE FROM Workers WHERE
-(extract(epoch from now())::int - last_seen) > " timeout ";")))
+    (let ((removed (exec-query/bind db "DELETE FROM Workers
+WHERE name = ANY(" name-array ");")))
       (unless (zero? removed)
         (log-info "removed ~a unresponsive workers" removed)))))
 

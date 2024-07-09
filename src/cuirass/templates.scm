@@ -2167,8 +2167,7 @@ text-dark d-flex position-absolute w-100"))
               (tr
                (th (@ (scope "col")) "Name")
                (th (@ (scope "col")) "Systems")
-               (th (@ (scope "col")) "Building")
-               (th (@ (scope "col")) "Last seen")))
+               (th (@ (scope "col")) "Building")))
              (tbody
               ,@(map
                  (lambda (worker build)
@@ -2183,9 +2182,7 @@ text-dark d-flex position-absolute w-100"))
                                        (href "/build/"
                                              ,(build-id build)
                                              "/details"))
-                                    ,(build-job-name build)))))
-                        (td ,(time->string
-                              (worker-last-seen worker)))))
+                                    ,(build-job-name build)))))))
                  workers builds)))))
     ,@(if (null? info)
           '((div (@ (class "alert alert-danger"))

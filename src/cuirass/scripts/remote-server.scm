@@ -378,6 +378,65 @@ requested received on its channel."
 
 
 ;;;
+;;; Keeping track of active workers.
+;;;
+
+(define* (worker-directory channel
+                           #:optional (timeout (%worker-timeout)))
+  (lambda ()
+    ;; This directory accesses the 'Workers' database table only when strictly
+    ;; necessary (when adding or removing workers) to reduce the overhead when
+    ;; processing pings sent by workers.
+
+    (define (stale?)
+      (let ((now (current-time)))
+        (match-lambda
+          ((name . last-seen)
+           (> (- now last-seen) timeout)))))
+
+    (define (cleanup workers)
+      (let ((gone alive (partition (stale?) workers)))
+        (log-debug "~a workers are up and running" (length alive))
+        (match gone
+          (() #t)
+          (((names . _) ...)
+           (log-info "removing ~a unresponsive workers:~{ ~a~}"
+                     (length names) names)
+           (db-remove-workers names)))
+        alive))
+
+    (log-info "starting worker directory with ~as timeout"
+              timeout)
+    (let loop ((workers (map (lambda (worker)
+                               (cons (worker-name worker) 0))
+                             (db-get-workers))))
+      (match (get-message* channel (quotient timeout 2)
+                           'timeout)
+        ('timeout
+         (loop (cleanup workers)))
+        (`(ping ,worker ,properties)
+         (let ((name (worker-name worker)))
+           (log-debug "worker ~a is up and running (properties: ~s)"
+                      name properties)
+           (match (assoc name workers)
+             (#f
+              (db-add-or-update-worker worker)
+              (loop (alist-cons name (current-time)
+                                (cleanup workers))))
+             (name+time
+              (set-cdr! name+time (current-time))
+              (loop (cleanup workers))))))))))
+
+(define* (spawn-worker-directory #:optional (timeout (%worker-timeout)))
+  "Spawn an actor that acts as a directory of running workers.  The directory
+keeps track of all the running workers and the last time they were seen; it
+removes those that have not been seen since more than TIMEOUT seconds."
+  (let ((channel (make-channel)))
+    (spawn-fiber (worker-directory channel timeout))
+    channel))
+
+
+;;;
 ;;; ZMQ connection.
 ;;;
 
@@ -389,24 +448,19 @@ requested received on its channel."
 all network interfaces."
   (string-append "tcp://*:" (number->string backend-port)))
 
-(define (serve-build-requests backend-port fetch-worker)
+(define (serve-build-requests backend-port fetch-worker worker-directory)
   "Open a zmq socket on BACKEND-PORT and listen for messages coming from
 'cuirass remote-worker' processes, and reply to 'worker-request-work'
 messages: this is a \"work stealing\" strategy.
 
 When a message denoting a successful build is received, pass it on to
-FETCH-WORKER to download the build's output(s)."
-  (define (update-worker! base-worker properties)
-    ;; Mark BASE-WORKER as alive in the database.  Do it in a separate fiber
-    ;; so the main 'receive-message' loop is reactive.
-    (spawn-fiber
-     (lambda ()
-       (let* ((worker* (worker
-                        (inherit (sexp->worker base-worker))
-                        (last-seen (current-time)))))
-         (log-debug (G_ "worker ~a is up and running (properties: ~s)")
-                    (worker-name worker*) properties)
-         (db-add-or-update-worker worker*)))))
+FETCH-WORKER to download the build's output(s).
+
+Use WORKER-DIRECTORY to maintain the list of active workers."
+  (define (update-worker worker properties)
+    ;; Update the directory to mark WORKER as alive.
+    (put-message worker-directory
+                 `(ping ,(sexp->worker worker) ,properties)))
 
   (let ((build-socket (zmq-create-socket %zmq-context ZMQ_ROUTER)))
 
@@ -419,14 +473,6 @@ FETCH-WORKER to download the build's output(s)."
     (zmq-set-socket-option build-socket ZMQ_ROUTER_MANDATORY 1)
 
     (zmq-bind-socket build-socket (zmq-backend-endpoint backend-port))
-
-    (spawn-fiber
-     (lambda ()
-       (let loop ()
-         (sleep (quotient (%worker-timeout) 2))
-         (log-debug (G_ "updating list of live workers"))
-         (db-remove-unresponsive-workers (%worker-timeout))
-         (loop))))
 
     ;; Do not use the built-in zmq-proxy as we want to edit the envelope of
     ;; frontend messages before forwarding them to the backend.
@@ -452,7 +498,7 @@ FETCH-WORKER to download the build's output(s)."
              (put-message fetch-worker command)
              #t)
             (('worker-ready worker properties ...)
-             (update-worker! worker properties))
+             (update-worker worker properties))
             (`(worker-request-info)
              (catch 'zmq-error
                (lambda ()
@@ -507,7 +553,7 @@ FETCH-WORKER to download the build's output(s)."
                            (reply-worker (no-build-message)))
                          (const #f)))))))
             (('worker-ping worker properties ...)
-             (update-worker! worker properties))
+             (update-worker worker properties))
             (`(build-started (drv ,drv) (worker ,name))
              (let ((log-file (log-path (%cache-directory) drv))
                    (worker (db-get-worker name)))
@@ -711,10 +757,13 @@ exiting."
              (spawn-periodic-updates-fiber)
              (spawn-build-log-cleaner (assoc-ref opts 'build-log-expiry))
 
-             (let ((fetch-worker (spawn-fetch-worker)))
+             (let ((fetch-worker (spawn-fetch-worker))
+                   (worker-directory (spawn-worker-directory)))
                (catch 'zmq-error
                  (lambda ()
-                   (serve-build-requests backend-port fetch-worker))
+                   (serve-build-requests backend-port
+                                         fetch-worker
+                                         worker-directory))
                  (lambda (key errno message . _)
                    (log-error (G_ "ZeroMQ error in build server: ~a")
                               message)

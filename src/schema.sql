@@ -117,7 +117,7 @@ CREATE TABLE Workers (
   address     TEXT NOT NULL,
   machine     TEXT NOT NULL,
   systems     TEXT NOT NULL,
-  last_seen   INTEGER NOT NULL
+  last_seen   INTEGER NOT NULL  -- no longer used
 );
 
 CREATE TABLE Dashboards (

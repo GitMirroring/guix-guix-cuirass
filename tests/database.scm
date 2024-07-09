@@ -118,8 +118,7 @@
    (name "worker")
    (address "address")
    (machine "machine")
-   (systems '("a" "b"))
-   (last-seen 1)))
+   (systems '("a" "b"))))
 
 (define-syntax-rule (with-fibers exp ...)
   "Evaluate EXP... in a Fiber context with a database connection pool."
@@ -584,13 +583,13 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
     (with-fibers
       (db-get-workers)))
 
-  (test-assert "db-remove-unresponsive-workers"
+  (test-assert "db-remove-workers"
     (with-fibers
       (let ((drv "/foo.drv"))
         (db-update-build-worker! drv "worker")
         (db-update-build-status! drv (build-status started))
-        (db-remove-unresponsive-workers 50)
-        (and (eq? (db-get-workers) '())
+        (db-remove-workers '("worker"))
+        (and (null? (db-get-workers))
              (let* ((build (db-get-build drv))
                     (worker (build-worker build))
                     (status (build-current-status build)))
