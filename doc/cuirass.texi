@@ -1281,6 +1281,52 @@ This request accepts a mandatory parameter.
 Limit query result to nr elements. This parameter is @emph{mandatory}.
 @end table
 
+@section Interfacing Cuirass with a GitLab Server
+
+Cuirass supports integration with GitLab through the @dfn{webhook} mechanism:
+a POST request is sent by a GitLab instance whenever a specific event is
+triggered. So far, Cuirass only support merge-request events.
+
+Sending a merge request event on the @code{/admin/gitlab/event} endpoint
+allows controlling a specific jobset related to the merge request
+content. This interface expect the JSON data to contain the following
+keys:
+@table @code
+@item "event_type"
+@item "object_attributes.action"
+@item "object_attributes.merge_status"
+@item "object_attributes.iid"
+@item "object_attributes.source_branch"
+@item "object_attributes.source.git_http_url"
+@item "object_attributes.source.name"
+@end table
+
+These keys are present in the default JSON data sent by GitLab.
+
+By default, the resulting jobset, named as
+@code{gitlab-merge-requests-@var{source}.@var{name}-@var{source_branch}-@var{iid}},
+is set to build the channel corresponding to the source branch in the
+merge request data with a priority of 1.  Tweaking of the jobset values
+can be done by creating a custom template extended with any of the
+following keys:
+@table @code
+@item "object_attributes.cuirass.name_prefix"
+A string. The resulting name will be
+@code{@var{name_prefix}-@var{source}.@var{name}-@var{source_branch}-@var{iid}}.
+@item "object_attributes.cuirass.build"
+A string or a JSON object with one key corresponding to a valid BUILD
+value and a list of strings as parameters.  See
+@code{SPECIFICATION-BUILD}.  Examples are : @code{"build": "all"} or
+@code{"build": @{ "packages": [ "hello", "emacs" ] @}}.
+@item "object_attributes.cuirass.priority"
+An integer.  See @code{SPECIFICATION-PRIORITY}.
+@item "object_attributes.cuirass.period"
+An integer.  See @code{SPECIFICATION-PERIOD}.
+@item "object_attributes.cuirass.systems"
+A JSON list of strings.  Each string must be a supported system, i.e.
+@code{"systems": [ "x86_64-linux", "aarch64-linux" ]}
+@end table
+
 @c *********************************************************************
 @node Database
 @chapter Database schema

@@ -1,0 +1,259 @@
+;;; gitlab.scm -- tests for (cuirass gitlab) module
+;;; Copyright © 2024 Romain GARBAGE <romain.garbage@inria.fr>
+;;;
+;;; This file is part of Cuirass.
+;;;
+;;; Cuirass is free software: you can redistribute it and/or modify
+;;; it under the terms of the GNU General Public License as published by
+;;; the Free Software Foundation, either version 3 of the License, or
+;;; (at your option) any later version.
+;;;
+;;; Cuirass is distributed in the hope that it will be useful,
+;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;; GNU General Public License for more details.
+;;;
+;;; You should have received a copy of the GNU General Public License
+;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
+
+(use-modules (cuirass gitlab)
+             (cuirass specification)
+             (cuirass utils)
+             (tests common)
+             (guix channels)
+             (json)
+             (fibers)
+             (squee)
+             (web uri)
+             (web client)
+             (web response)
+             (rnrs bytevectors)
+             (srfi srfi-1)
+             (srfi srfi-64)
+             (ice-9 threads)
+             (ice-9 match))
+
+(define default-mr-json
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"1\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        }
+    }
+  }")
+
+(define custom-mr-json
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"2\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        },
+        \"cuirass\": {
+            \"period\": 25,
+            \"priority\": 3,
+            \"systems\": [
+                \"x86_64-linux\",
+                \"aarch64-linux\"
+            ],
+            \"build\": {
+                \"manifests\": [
+                    \"manifest\"
+                ]
+            }
+        }
+    }
+  }")
+
+(define custom-mr-json-multiple-packages
+ "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"1\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        },
+        \"cuirass\": {
+            \"build\": {
+                \"packages\": [
+                    \"package1\",
+                    \"package2\",
+                    \"package3\"
+                ]
+            }
+        }
+    }
+  }")
+
+(define custom-mr-json-name-prefix
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"1\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        },
+        \"cuirass\": {
+            \"name_prefix\": \"prefix\"
+        }
+    }
+  }")
+
+(define custom-mr-json-build-all
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"2\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        },
+        \"cuirass\": {
+            \"period\": 25,
+            \"priority\": 3,
+            \"systems\": [
+                \"x86_64-linux\",
+                \"aarch64-linux\"
+            ],
+            \"build\": \"all\"
+        }
+    }
+  }")
+
+(define (specifications-equal? spec1 spec2)
+  (and (eq? (specification-name spec1)
+            (specification-name spec2))
+       (equal? (specification-build spec1)
+               (specification-build spec2))
+       (= (specification-priority spec1)
+          (specification-priority spec2))
+       (= (specification-period spec1)
+          (specification-period spec2))
+       (equal? (specification-systems spec1)
+               (specification-systems spec2))
+       (equal? (map channel-name
+                    (specification-channels spec1))
+               (map channel-name
+                    (specification-channels spec2)))
+       (equal? (map channel-url
+                    (specification-channels spec1))
+               (map channel-url
+                    (specification-channels spec2)))
+       (equal? (map channel-branch
+                    (specification-channels spec1))
+               (map channel-branch
+                    (specification-channels spec2)))))
+
+(test-assert "default-json"
+  (specifications-equal?
+   (gitlab-merge-request->specification
+    (gitlab-event-value
+     (json->gitlab-event default-mr-json)))
+   (specification
+    (name 'gitlab-merge-requests-test-project-test-branch-1)
+    (build '(channels . (test-project)))
+    (channels
+     (cons* (channel
+             (name 'test-project)
+             (url "https://gitlab.instance.test/source-repo/fork-name.git")
+             (branch "test-branch"))
+            %default-channels))
+    (priority 1)
+    (period 3600)
+    (systems (list "x86_64-linux")))))
+
+(test-assert "custom-json"
+  (specifications-equal?
+   (gitlab-merge-request->specification
+    (gitlab-event-value
+     (json->gitlab-event custom-mr-json)))
+   (specification
+    (name 'gitlab-merge-requests-test-project-test-branch-2)
+    (build '(manifests . ("manifest")))
+    (channels
+     (cons* (channel
+             (name 'test-project)
+             (url "https://gitlab.instance.test/source-repo/fork-name.git")
+             (branch "test-branch"))
+            %default-channels))
+    (priority 3)
+    (period 25)
+    (systems (list "x86_64-linux"
+                   "aarch64-linux")))))
+
+(test-assert "custom-json-multiple-packages"
+  (specifications-equal?
+   (gitlab-merge-request->specification
+    (gitlab-event-value
+     (json->gitlab-event custom-mr-json-multiple-packages)))
+   (specification
+    (name 'gitlab-merge-requests-test-project-test-branch-1)
+    (build '(packages . ("package1" "package2" "package3")))
+    (channels
+     (cons* (channel
+             (name 'test-project)
+             (url "https://gitlab.instance.test/source-repo/fork-name.git")
+             (branch "test-branch"))
+            %default-channels))
+    (priority 1)
+    (period 3600)
+    (systems (list "x86_64-linux")))))
+
+(test-assert "custom-json-name-prefix"
+  (specifications-equal?
+   (gitlab-merge-request->specification
+    (gitlab-event-value
+     (json->gitlab-event custom-mr-json-name-prefix)))
+   (specification
+    (name 'prefix-test-project-test-branch-1)
+    (build '(channels . (test-project)))
+    (channels
+     (cons* (channel
+             (name 'test-project)
+             (url "https://gitlab.instance.test/source-repo/fork-name.git")
+             (branch "test-branch"))
+            %default-channels))
+    (priority 1)
+    (period 3600)
+    (systems (list "x86_64-linux")))))
+
+(test-assert "custom-json-build-all"
+  (specifications-equal?
+   (gitlab-merge-request->specification
+    (gitlab-event-value
+     (json->gitlab-event custom-mr-json-build-all)))
+   (specification
+    (name 'gitlab-merge-requests-test-project-test-branch-2)
+    (build 'all)
+    (channels
+     (cons* (channel
+             (name 'test-project)
+             (url "https://gitlab.instance.test/source-repo/fork-name.git")
+             (branch "test-branch"))
+            %default-channels))
+    (priority 3)
+    (period 25)
+    (systems (list "x86_64-linux"
+                   "aarch64-linux")))))

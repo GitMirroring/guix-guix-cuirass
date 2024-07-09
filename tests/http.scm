@@ -90,15 +90,39 @@
                      (directory . "dir2")))))))
 
 (define mr-json-open
-  "{\"event_type\":\"merge_request\",\"object_attributes\":{\"action\":\"open\",\"merge_status\":\"can_be_merged\",\"source_branch\":\"test-branch\",\"source\":{\"git_http_url\":\"https://gitlab.instance.test/source-repo/fork-name.git\",\"name\":\"test-project\"}}}")
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"open\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"1\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        }
+    }
+  }")
 
 (define mr-json-close
-  "{\"event_type\":\"merge_request\",\"object_attributes\":{\"action\":\"close\",\"merge_status\":\"can_be_merged\",\"source_branch\":\"test-branch\",\"source\":{\"git_http_url\":\"https://gitlab.instance.test/source-repo/fork-name.git\",\"name\":\"test-project\"}}}")
+  "{
+    \"event_type\": \"merge_request\",
+    \"object_attributes\": {
+        \"action\": \"close\",
+        \"merge_status\": \"can_be_merged\",
+        \"iid\": \"1\",
+        \"source_branch\": \"test-branch\",
+        \"source\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"name\": \"test-project\"
+        }
+    }
+  }")
 
 (define mr-spec
   (gitlab-merge-request->specification
    (gitlab-event-value
-    (pk 'json (json->gitlab-event mr-json-open)))))
+    (json->gitlab-event mr-json-open))))
 
 (test-group-with-cleanup "http"
   (test-assert "db-init"

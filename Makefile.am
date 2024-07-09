@@ -167,6 +167,7 @@ TESTS = \
 ## tests/basic.sh # takes too long to execute
   tests/store.scm \
   tests/database.scm \
+  tests/gitlab.scm \
   tests/http.scm \
   tests/metrics.scm \
   tests/remote.scm \
