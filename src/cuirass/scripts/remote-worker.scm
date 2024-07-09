@@ -307,6 +307,7 @@ command.  REPLY is a procedure that can be used to reply to this server."
             (port (server-port server))
             (endpoint (zmq-backend-endpoint address port)))
        (zmq-connect socket endpoint)
+       (sleep (random (quotient (%worker-timeout) 2))) ;avoid ping storm
        (let loop ()
          (log-info (G_ "~a: ping ~a.") (worker-name worker) endpoint)
          (ping socket)
