@@ -280,21 +280,26 @@ and store the result inside the BOX."
 (define (add-to-store drv outputs url)
   "Add the OUTPUTS that are available from the substitute server at URL to the
 store.  Register GC roots for the matching DRV and trigger a substitute baking
-at URL."
+at URL.
+
+Return #f when OUTPUTS could not be retrieved, for instance because the
+signing key for URL is not authorized."
   (parameterize ((current-build-output-port (%make-void-port "w")))
     (with-store/non-blocking store
       (set-build-options* store (list url))
-      (for-each
-       (lambda (output)
-         (and (ensure-path* store output)
-              (register-gc-roots drv)
+      (every (lambda (output)
+               (let ((output (derivation-output-path output)))
+                 (and (ensure-path* store output)
+                      (begin
+                        (register-gc-roots drv)
 
-              ;; Force the baking of the NAR substitutes so that the
-              ;; first client doesn't receive a 404 error.
-              (when (%trigger-substitute-url)
-                (trigger-substitutes-baking output
-                                            (%trigger-substitute-url)))))
-       (map derivation-output-path outputs)))))
+                        ;; Force the baking of the NAR substitutes so that the
+                        ;; first client doesn't receive a 404 error.
+                        (when (%trigger-substitute-url)
+                          (trigger-substitutes-baking output
+                                                      (%trigger-substitute-url)))
+                        #t))))
+             outputs))))
 
 (define* (run-fetch message)
   "Read MESSAGE and download the corresponding build outputs.  If
@@ -315,10 +320,16 @@ directory."
      (let ((outputs (build-outputs drv)))
        (log-info "fetching ~a outputs of '~a' from ~a"
                  (length outputs) drv url)
-       (with-timing-check (format #f "fetching '~a'" drv)
-         (add-to-store drv outputs url))
-       (log-info "build succeeded: '~a'" drv)
-       (set-build-successful! drv)))
+       (if (with-timing-check (format #f "fetching '~a'" drv)
+             (add-to-store drv outputs url))
+           (begin
+             (log-info "build succeeded: '~a'" drv)
+             (set-build-successful! drv))
+           (begin
+             (log-error "failed to retrieve output of \
+successful build '~a'; rescheduling"
+                        drv)
+             (db-update-build-status! drv (build-status scheduled))))))
     (('build-failed ('drv drv) ('url url) _ ...)
      (log-info "build failed: '~a'" drv)
      (db-update-build-status! drv (build-status failed)))))
