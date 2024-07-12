@@ -17,6 +17,7 @@
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
 (define-module (tests common)
+  #:use-module ((cuirass base) #:select (%bridge-socket-file-name))
   #:use-module (cuirass database)
   #:use-module (cuirass parameters)
   #:use-module (cuirass utils)
@@ -25,7 +26,9 @@
   #:use-module (ice-9 rdelim)
   #:export (%db
             retry
-            test-init-db!))
+            test-init-db!
+            with-guix-daemon
+            wait-for-bridge))
 
 (define %db
   (make-parameter #f))
@@ -57,3 +60,59 @@
   (%create-database? #t)
   (%package-database (pg-tmp))
   (%db (db-open)))
+
+(define %daemon-socket
+  (in-vicinity (or (getenv "TMPDIR") "/tmp")
+               "cuirass-test-daemon-socket"))
+
+(define (start-guix-daemon)
+  "Start a custom @command{guix-daemon} and define all the relevant
+environment variables so that Guix clients will take to it."
+  (setenv "GUIX_DAEMON_SOCKET" %daemon-socket)
+  (setenv "GUIX_STATE_DIRECTORY"
+          (in-vicinity (or (getenv "TMPDIR") "/tmp")
+                       "cuirass-test-var"))
+  (setenv "NIX_STORE"
+          (in-vicinity (or (getenv "TMPDIR") "/tmp")
+                       "cuirass-test-store"))
+  (spawn "guix-daemon"
+         (list "guix-daemon" "--disable-chroot"
+               (string-append "--listen=" %daemon-socket))))
+
+(define-syntax-rule (with-guix-daemon exp ...)
+  "Evaluate @var{exp}... in a context where a test instance of
+@command{guix-daemon} is running and @env{GUIX_DAEMON_SOCKET}, etc. are set
+appropriately."
+  (let ((pid #f))
+    (dynamic-wind
+      (lambda ()
+        (set! pid (start-guix-daemon)))
+      (lambda ()
+        exp ...)
+      (lambda ()
+        (format (current-error-port)
+                "terminating guix-daemon (PID ~a)" pid)
+        (false-if-exception (kill (- pid) SIGTERM))))))
+
+(define (wait-for-bridge)
+  "Wait for the \"bridge\" socket of @command{cuirass register} to be ready.
+Return the socket on success and #f on failure."
+  (let ((address (make-socket-address AF_UNIX
+                                      (%bridge-socket-file-name)))
+        (socket  (socket AF_UNIX SOCK_STREAM 0)))
+    (let loop ((i 0))
+      (catch 'system-error
+        (lambda ()
+          (connect socket address)
+          socket)
+        (lambda args
+          (if (< i 50)
+              (begin
+                (usleep 200000)
+                (loop (+ i 1)))
+              (begin
+                (format (current-error-port)
+                        "failed to connect to '~a': ~a~%"
+                        (sockaddr:path address)
+                        (strerror (system-error-errno args)))
+                #f)))))))
