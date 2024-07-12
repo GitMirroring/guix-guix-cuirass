@@ -51,16 +51,6 @@
 (define worker
   (make-parameter #f))
 
-(define spawn?
-  (if (defined? 'spawn)                           ;introduced in Guile 3.0.9
-      (@ (guile) spawn)
-      (lambda* (program arguments #:key (search-path? #f))
-        (match (primitive-fork)
-          (0
-           (apply (if search-path? execlp execl) program arguments))
-          (pid
-           pid)))))
-
 (define (start-worker)
   (setenv "REQUEST_PERIOD" "1")
   (setenv "CUIRASS_LOGGING_LEVEL" "debug")

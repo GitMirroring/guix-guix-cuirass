@@ -1,7 +1,7 @@
 ## Process this file with autoconf to produce a configure script.
 
 # Copyright © 2016, 2017 Mathieu Lirzin <mthl@gnu.org>
-# Copyright © 2017, 2018, 2020, 2023 Ludovic Courtès <ludo@gnu.org>
+# Copyright © 2017-2018, 2020, 2023-2024 Ludovic Courtès <ludo@gnu.org>
 # Copyright © 2017 Mathieu Othacehe <othacehe@gnu.org>
 #
 # This file is part of Cuirass.
@@ -37,9 +37,8 @@ AC_PROG_SED
 
 GUILE_PKG([3.0])
 
-dnl Guile 3.0.6 introduced 'read' in Scheme, which cooperates with
-dnl Fibers (it can be suspended).
-PKG_CHECK_MODULES([GUILE], [guile-3.0 >= 3.0.6])
+dnl Guile 3.0.9 introduced 'spawn', used by the tests.
+PKG_CHECK_MODULES([GUILE], [guile-3.0 >= 3.0.9])
 
 AC_PATH_PROG([GUILE], [guile])
 AC_PATH_PROG([GUILD], [guild])
