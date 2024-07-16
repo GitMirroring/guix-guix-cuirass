@@ -158,6 +158,10 @@
                      (log-info "triggering jobset '~a'" name)
                      (put-message jobset 'trigger)))
                   (write '(reply #t) socket))))
+              (`(remove-jobset ,name)
+               (log-info "removing jobset '~a'" name)
+               (let ((result (remove-jobset registry name)))
+                 (write `(reply ,result) socket)))
               (`(active-jobset? ,name)
                (match (lookup-jobset registry name)
                  (#f

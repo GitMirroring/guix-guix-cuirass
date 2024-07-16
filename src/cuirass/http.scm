@@ -747,7 +747,7 @@ bogus reply is received, return DEFAULT."
                    (let ((spec-name (specification-name spec)))
                      (if (db-get-specification spec-name)
                          (begin
-                           (db-remove-specification spec-name)
+                           (call-bridge `(remove-jobset ,spec-name) bridge)
                            (log-info "Removed jobset '~a'" spec-name)
                            (respond
                             (build-response #:code 200
@@ -851,7 +851,7 @@ bogus reply is received, return DEFAULT."
                   #:body "Oh my, failed to activate jobset!")))
 
     (('GET "admin" "specifications" "delete" name)
-     (db-remove-specification name)
+     (call-bridge `(remove-jobset ,name) bridge)
      (respond
       (build-response #:code 302
                       #:headers

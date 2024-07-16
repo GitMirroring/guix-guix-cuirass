@@ -78,6 +78,7 @@
             lookup-jobset
             register-jobset
             update-jobset
+            remove-jobset
 
             evaluation-log-file
             latest-checkouts
@@ -794,6 +795,9 @@ concurrently; it sends derivation build requests to BUILDER."
                 (`(last-update-times ,reply)
                  (put-message reply last-updates)
                  (loop spec last-updates))
+                ('terminate
+                 (log-info "terminating monitor of jobset '~a'" name)
+                 #t)
                 (message
                  (log-warning "jobset '~a' got bogus message: ~s"
                               name message)
@@ -813,6 +817,9 @@ concurrently; it sends derivation build requests to BUILDER."
             (`(last-update-times ,reply)
              (put-message reply last-updates)
              (loop spec last-updates))
+            ('terminate
+             (log-info "terminating monitor of inactive jobset '~a'" name)
+             #t)
             (message
              (log-warning "inactive jobset '~a' got unexpected message: ~s"
                           name message)
@@ -910,6 +917,16 @@ monitoring actor for each 'register' message it receives."
 (define* (update-jobset registry spec)
   "Update SPEC, so far known under FORMER-NAME, in REGISTRY."
   (put-message registry `(update ,spec)))
+
+(define (remove-jobset registry spec)
+  "Terminate the jobset monitor of SPEC, a symbol, and remove it from the
+database."
+  (match (lookup-jobset registry spec)
+    (#f
+     (log-warning "attempt to remove non-existent jobset '~a'" spec))
+    (jobset
+     (put-message jobset 'terminate)))
+  (db-remove-specification spec))
 
 
 ;;;

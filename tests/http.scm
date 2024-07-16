@@ -124,264 +124,284 @@
    (gitlab-event-value
     (json->gitlab-event mr-json-open))))
 
+(define-syntax-rule (with-cuirass-register exp ...)
+  (with-guix-daemon
+   (let ((pid #f))
+     (dynamic-wind
+       (lambda ()
+         (set! pid (spawn "cuirass"
+                          (list "cuirass" "register"
+                                (string-append "--database="
+                                               (%package-database))))))
+       (lambda ()
+         exp ...)
+       (lambda ()
+         (format (current-error-port)
+                 "terminating Cuirass (PID ~a)~%" pid)
+         (kill pid SIGTERM))))))
+
 (test-group-with-cleanup "http"
   (test-assert "db-init"
     (begin
       (test-init-db!)
       #t))
 
-  (test-assert "cuirass-run"
-    (call-with-new-thread
-     (lambda ()
-       (run-fibers
-        (lambda ()
-          (run-cuirass-server #:port 6688
-                              ;; Don't attempt to connect to the bridge.
-                              #:bridge-socket-file-name #f))
-        #:drain? #t))))
+  (with-cuirass-register
 
-  (test-assert "wait-server"
-    (wait-until-ready 6688))
+   (test-assert "bridge ready"
+     (wait-for-bridge))
 
-  (test-assert "fill-db"
-    (let* ((build1
-            (build (derivation "/gnu/store/fake.drv")
-                   (evaluation-id 1)
-                   (specification-name "guix")
-                   (job-name "fake-job")
-                   (system "x86_64-linux")
-                   (nix-name "fake-1.0")
-                   (log "unused so far")
-                   (status (build-status succeeded))
-                   (outputs
-                    (list (output
-                           (item "/gnu/store/fake-1.0")
-                           (derivation derivation))))
-                   (creation-time 1501347493)
-                   (start-time 1501347493)
-                   (completion-time 1501347493)))
-           (build2
-            (build (derivation "/gnu/store/fake2.drv")
-                   (evaluation-id 2)
-                   (specification-name "guix")
-                   (job-name "fake-job")
-                   (system "x86_64-linux")
-                   (nix-name "fake-2.0")
-                   (log "unused so far")
-                   (status (build-status scheduled))
-                   (outputs
-                    (list (output
-                           (item "/gnu/store/fake-2.0")
-                           (derivation derivation))))
-                   (creation-time 1501347493)))
-           (build3
-            (build (derivation "/gnu/store/fake3.drv")
-                   (evaluation-id 2)
-                   (specification-name "guix")
-                   (job-name "fake-job")
-                   (system "x86_64-linux")
-                   (nix-name "fake-3.0")
-                   (log "unused so far")
-                   (status (build-status failed)) ;failed!
-                   (outputs
-                    (list (output
-                           (item "/gnu/store/fake-3.0")
-                           (derivation derivation))))
-                   (creation-time 1501347493)
-                   (start-time creation-time)
-                   (completion-time (+ start-time 100))))
-           (spec
-            (specification
-             (name "guix")
-             (build 'hello)
-             (channels
-              (list (channel
-                     (name 'guix)
-                     (url "https://gitlab.com/mothacehe/guix.git")
-                     (branch "master"))
-                    (channel
-                     (name 'packages)
-                     (url "https://gitlab.com/mothacehe/guix.git")
-                     (branch "master"))))))
-           (checkouts1
-            (list
-             (checkout->channel-instance "dir1"
-                                         #:name 'guix
-                                         #:url "url1"
-                                         #:commit "fakesha1")
-             (checkout->channel-instance "dir2"
-                                         #:name 'packages
-                                         #:url "url2"
-                                         #:commit "fakesha3")))
-           (checkouts2
-            (list
-             (checkout->channel-instance "dir3"
-                                         #:name 'guix
-                                         #:url "dir3"
-                                         #:commit "fakesha2")
-             (checkout->channel-instance "dir4"
-                                         #:name 'packages
-                                         #:url "dir4"
-                                         #:commit "fakesha3"))))
-      (db-add-or-update-specification spec)
-      (db-add-evaluation "guix" checkouts1
-                         #:timestamp 1501347493)
-      (db-add-evaluation "guix" checkouts2
-                         #:timestamp 1501347493)
-      (db-add-build build1)
-      (db-add-build build2)
-      (db-add-build build3)))
+   (test-assert "cuirass-run"
+     (call-with-new-thread
+      (lambda ()
+        (run-fibers
+         (lambda ()
+           (run-cuirass-server #:port 6688))
+         #:drain? #t))))
 
-  (test-assert "/specifications"
-    (match (call-with-input-string
-               (utf8->string
-                (http-get-body (test-cuirass-uri "/specifications")))
-             json->scm)
-      (#(spec)
-       (string=? (assoc-ref spec "name") "guix"))))
+   (test-assert "wait-server"
+     (wait-until-ready 6688))
 
-  (test-assert "/build/1"
-    (lset= equal?
-           (call-with-input-string
-               (utf8->string
-                (http-get-body (test-cuirass-uri "/build/1")))
-             json->scm)
-           (call-with-input-string
-               (scm->json-string build-query-result)
-             json->scm)))
+   (test-assert "fill-db"
+     (let* ((build1
+             (build (derivation "/gnu/store/fake.drv")
+                    (evaluation-id 1)
+                    (specification-name "guix")
+                    (job-name "fake-job")
+                    (system "x86_64-linux")
+                    (nix-name "fake-1.0")
+                    (log "unused so far")
+                    (status (build-status succeeded))
+                    (outputs
+                     (list (output
+                            (item "/gnu/store/fake-1.0")
+                            (derivation derivation))))
+                    (creation-time 1501347493)
+                    (start-time 1501347493)
+                    (completion-time 1501347493)))
+            (build2
+             (build (derivation "/gnu/store/fake2.drv")
+                    (evaluation-id 2)
+                    (specification-name "guix")
+                    (job-name "fake-job")
+                    (system "x86_64-linux")
+                    (nix-name "fake-2.0")
+                    (log "unused so far")
+                    (status (build-status scheduled))
+                    (outputs
+                     (list (output
+                            (item "/gnu/store/fake-2.0")
+                            (derivation derivation))))
+                    (creation-time 1501347493)))
+            (build3
+             (build (derivation "/gnu/store/fake3.drv")
+                    (evaluation-id 2)
+                    (specification-name "guix")
+                    (job-name "fake-job")
+                    (system "x86_64-linux")
+                    (nix-name "fake-3.0")
+                    (log "unused so far")
+                    (status (build-status failed)) ;failed!
+                    (outputs
+                     (list (output
+                            (item "/gnu/store/fake-3.0")
+                            (derivation derivation))))
+                    (creation-time 1501347493)
+                    (start-time creation-time)
+                    (completion-time (+ start-time 100))))
+            (spec
+             (specification
+              (name "guix")
+              (build 'hello)
+              (channels
+               (list (channel
+                      (name 'guix)
+                      (url "https://gitlab.com/mothacehe/guix.git")
+                      (branch "master"))
+                     (channel
+                      (name 'packages)
+                      (url "https://gitlab.com/mothacehe/guix.git")
+                      (branch "master"))))))
+            (checkouts1
+             (list
+              (checkout->channel-instance "dir1"
+                                          #:name 'guix
+                                          #:url "url1"
+                                          #:commit "fakesha1")
+              (checkout->channel-instance "dir2"
+                                          #:name 'packages
+                                          #:url "url2"
+                                          #:commit "fakesha3")))
+            (checkouts2
+             (list
+              (checkout->channel-instance "dir3"
+                                          #:name 'guix
+                                          #:url "dir3"
+                                          #:commit "fakesha2")
+              (checkout->channel-instance "dir4"
+                                          #:name 'packages
+                                          #:url "dir4"
+                                          #:commit "fakesha3"))))
+       (db-add-or-update-specification spec)
+       (db-add-evaluation "guix" checkouts1
+                          #:timestamp 1501347493)
+       (db-add-evaluation "guix" checkouts2
+                          #:timestamp 1501347493)
+       (db-add-build build1)
+       (db-add-build build2)
+       (db-add-build build3)))
 
-  (test-equal "/build/1/restart redirects to /admin"
-    (list 302 "/admin/build/1/restart" (build-status succeeded))
+   (test-assert "/specifications"
+     (match (call-with-input-string
+                (utf8->string
+                 (http-get-body (test-cuirass-uri "/specifications")))
+              json->scm)
+       (#(spec)
+        (string=? (assoc-ref spec "name") "guix"))))
 
-    ;; This is a successful build so /build/1/restart redirects to /admin
-    ;; without doing anything.
-    (let ((response (http-get (test-cuirass-uri "/build/1/restart"))))
-      (list (response-code response)
-            (uri-path (response-location response))
-            (build-current-status (db-get-build 1)))))
+   (test-assert "/build/1"
+     (lset= equal?
+            (call-with-input-string
+                (utf8->string
+                 (http-get-body (test-cuirass-uri "/build/1")))
+              json->scm)
+            (call-with-input-string
+                (scm->json-string build-query-result)
+              json->scm)))
 
-  (test-equal "/build/3/restart is unprivileged (failed build)"
-    (list 302 "/build/3/details" (build-status scheduled))
+   (test-equal "/build/1/restart redirects to /admin"
+     (list 302 "/admin/build/1/restart" (build-status succeeded))
 
-    ;; This is a short and failed build so /build/3/restart actually
-    ;; reschedules it.
-    (let ((response (http-get (test-cuirass-uri "/build/3/restart"))))
-      (list (response-code response)
-            (uri-path (response-location response))
-            (build-current-status (db-get-build 3)))))
+     ;; This is a successful build so /build/1/restart redirects to /admin
+     ;; without doing anything.
+     (let ((response (http-get (test-cuirass-uri "/build/1/restart"))))
+       (list (response-code response)
+             (uri-path (response-location response))
+             (build-current-status (db-get-build 1)))))
 
-  (test-equal "/build/42"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42"))))
+   (test-equal "/build/3/restart is unprivileged (failed build)"
+     (list 302 "/build/3/details" (build-status scheduled))
 
-  (test-equal "/build/42)"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42)"))))
+     ;; This is a short and failed build so /build/3/restart actually
+     ;; reschedules it.
+     (let ((response (http-get (test-cuirass-uri "/build/3/restart"))))
+       (list (response-code response)
+             (uri-path (response-location response))
+             (build-current-status (db-get-build 3)))))
 
-  (test-equal "/build/42/log/raw"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42/log/raw"))))
+   (test-equal "/build/42"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42"))))
 
-  (test-equal "/build/42xx/log/raw"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42xx/log/raw"))))
+   (test-equal "/build/42)"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42)"))))
 
-  (test-equal "/build/42/details"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42/details"))))
+   (test-equal "/build/42/log/raw"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42/log/raw"))))
 
-  (test-equal "/build/42xx/details"
-    404
-    (response-code (http-get (test-cuirass-uri "/build/42xx/details"))))
+   (test-equal "/build/42xx/log/raw"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42xx/log/raw"))))
 
-  (test-equal "/api/latestbuilds"
-    500
-    (response-code (http-get (test-cuirass-uri "/api/latestbuilds"))))
+   (test-equal "/build/42/details"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42/details"))))
 
-  (test-assert "/api/latestbuilds?nr=1&jobset=guix"
-    (match (json-string->scm
-            (utf8->string
-             (http-get-body
-              (test-cuirass-uri
-               "/api/latestbuilds?nr=1&jobset=guix"))))
-      (#(build)
-       (lset= equal? build
-              (json-string->scm
-               (scm->json-string build-query-result))))))
+   (test-equal "/build/42xx/details"
+     404
+     (response-code (http-get (test-cuirass-uri "/build/42xx/details"))))
 
-  (test-equal "/api/latestbuilds?nr=1&jobset=gnu"
-    #()                              ;the result should be an empty JSON array
-    (json-string->scm
-     (utf8->string
-      (http-get-body
+   (test-equal "/api/latestbuilds"
+     500
+     (response-code (http-get (test-cuirass-uri "/api/latestbuilds"))))
+
+   (test-assert "/api/latestbuilds?nr=1&jobset=guix"
+     (match (json-string->scm
+             (utf8->string
+              (http-get-body
+               (test-cuirass-uri
+                "/api/latestbuilds?nr=1&jobset=guix"))))
+       (#(build)
+        (lset= equal? build
+               (json-string->scm
+                (scm->json-string build-query-result))))))
+
+   (test-equal "/api/latestbuilds?nr=1&jobset=gnu"
+     #()                             ;the result should be an empty JSON array
+     (json-string->scm
+      (utf8->string
+       (http-get-body
+        (test-cuirass-uri
+         "/api/latestbuilds?nr=1&jobset=gnu")))))
+
+   (test-equal "/api/latestbuilds?nr&jobset=gnu"
+     500
+     (response-code
+      (http-get
        (test-cuirass-uri
-        "/api/latestbuilds?nr=1&jobset=gnu")))))
+        "/api/latestbuilds?nr&jobset=gnu"))))
 
-  (test-equal "/api/latestbuilds?nr&jobset=gnu"
-    500
-    (response-code
-     (http-get
-      (test-cuirass-uri
-       "/api/latestbuilds?nr&jobset=gnu"))))
+   (test-equal "/api/queue?nr=100"
+     `(("fake-2.0" ,(build-status scheduled))
+       ("fake-3.0" ,(build-status scheduled)))
+     (match (json-string->scm
+             (utf8->string
+              (http-get-body
+               (test-cuirass-uri "/api/queue?nr=100"))))
+       (#(first second)
+        (list (list (assoc-ref first "nixname")
+                    (assoc-ref first "buildstatus"))
+              (list (assoc-ref second "nixname")
+                    (assoc-ref second "buildstatus"))))))
 
-  (test-equal "/api/queue?nr=100"
-    `(("fake-2.0" ,(build-status scheduled))
-      ("fake-3.0" ,(build-status scheduled)))
-    (match (json-string->scm
-            (utf8->string
-             (http-get-body
-              (test-cuirass-uri "/api/queue?nr=100"))))
-      (#(first second)
-       (list (list (assoc-ref first "nixname")
-                   (assoc-ref first "buildstatus"))
-             (list (assoc-ref second "nixname")
-                   (assoc-ref second "buildstatus"))))))
+   (test-equal "/api/evaluations?nr=1"
+     (json-string->scm
+      (scm->json-string evaluations-query-result))
+     (json-string->scm
+      (utf8->string
+       (http-get-body (test-cuirass-uri "/api/evaluations?nr=1")))))
 
-  (test-equal "/api/evaluations?nr=1"
-    (json-string->scm
-     (scm->json-string evaluations-query-result))
-    (json-string->scm
-     (utf8->string
-      (http-get-body (test-cuirass-uri "/api/evaluations?nr=1")))))
+   (test-equal "/api/jobs/history"
+     '#((("jobs" . #((("status" . 0) ("build" . 1) ("name" . "fake-job"))))
+         ("checkouts" . #((("directory" . "dir1") ("channel" . "guix")
+                           ("commit" . "fakesha1"))
+                          (("directory" . "dir2") ("channel" . "packages")
+                           ("commit" . "fakesha3"))))
+         ("evaluation" . 1)))
+     (begin
+       (db-register-builds (list (db-get-build "/gnu/store/fake.drv"))
+                           (db-get-specification "guix"))
+       (db-set-evaluation-status 1 (evaluation-status succeeded))
+       (db-update-build-status! "/gnu/store/fake.drv"
+                                (build-status succeeded))
+       (json-string->scm
+        (utf8->string
+         (http-get-body
+          (test-cuirass-uri "/api/jobs/history?spec=guix&names=fake-job&nr=10"))))))
 
-  (test-equal "/api/jobs/history"
-    '#((("jobs" . #((("status" . 0) ("build" . 1) ("name" . "fake-job"))))
-        ("checkouts" . #((("directory" . "dir1") ("channel" . "guix")
-                          ("commit" . "fakesha1"))
-                         (("directory" . "dir2") ("channel" . "packages")
-                          ("commit" . "fakesha3"))))
-        ("evaluation" . 1)))
-    (begin
-      (db-register-builds (list (db-get-build "/gnu/store/fake.drv"))
-                          (db-get-specification "guix"))
-      (db-set-evaluation-status 1 (evaluation-status succeeded))
-      (db-update-build-status! "/gnu/store/fake.drv"
-                               (build-status succeeded))
-      (json-string->scm
-       (utf8->string
-        (http-get-body
-         (test-cuirass-uri "/api/jobs/history?spec=guix&names=fake-job&nr=10"))))))
+   (test-equal "/admin/gitlab/event creates a spec from a new merge request"
+     (specification-name mr-spec)
+     (begin
+       (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-open)
+       (specification-name (db-get-specification (specification-name mr-spec)))))
 
-  (test-equal "/admin/gitlab/event creates a spec from a new merge request"
-    (specification-name mr-spec)
-    (begin
-      (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-open)
-      (specification-name (db-get-specification (specification-name mr-spec)))))
+   (test-equal "/admin/gitlab/event error when a merge request has already been created"
+     400
+     (response-code (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-open)))
 
-  (test-equal "/admin/gitlab/event error when a merge request has already been created"
-    400
-    (response-code (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-open)))
+   (test-assert "/admin/gitlab/event removes a spec from a closed merge request"
+     (begin
+       (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-close)
+       (not (db-get-specification (specification-name mr-spec)))))
 
-  (test-assert "/admin/gitlab/event removes a spec from a closed merge request"
-    (begin
-      (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-close)
-      (not (db-get-specification (specification-name mr-spec)))))
+   (test-equal "/admin/gitlab/event error when a merge request has already been closed"
+     404
+     (response-code (http-post-json (test-cuirass-uri "/admin/gitlab/event")
+                                    mr-json-close)))
 
-  (test-equal "/admin/gitlab/event error when a merge request has already been closed"
-    404
-    (response-code (http-post-json (test-cuirass-uri "/admin/gitlab/event") mr-json-close)))
-
-  (test-assert "db-close"
-    (begin
-      (db-close (%db))
-      #t)))
+   (test-assert "db-close"
+     (begin
+       (db-close (%db))
+       #t))))

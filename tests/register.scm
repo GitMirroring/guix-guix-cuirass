@@ -74,7 +74,7 @@
      %client-socket))
 
  (unless (file-port? %client-socket)
-   (test-skip 1))
+   (test-skip 2))
 
  (test-assert "active-jobset?"
    (retry
@@ -85,6 +85,14 @@
         (_ #f)))
     #:times 5
     #:delay 1))
+
+ (test-equal "remove-jobset"
+   '()
+   (begin
+     (write '(remove-jobset random) %client-socket)
+     (match (read %client-socket)
+       (('reply 1) #t))
+     (db-get-specifications)))
 
  (test-equal "process terminated"
    (cons %pid SIGKILL)
