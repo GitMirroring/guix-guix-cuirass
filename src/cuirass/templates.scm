@@ -797,15 +797,19 @@ the existing SPEC otherwise."
       (tr (th "Name")
           (td ,(build-nix-name build)))
       (tr (th "Duration")
-          (td ,(let ((timestamp (time-second (current-time time-utc)))
+          (td ,(let ((now   (time-second (current-time time-utc)))
                      (start (build-start-time build))
                      (stop  (build-completion-time build)))
                  (cond
-                  ((and (> start 0) (> stop 0) (> stop start))
+                  ((and (> start 0) (> stop 0) (> stop start)) ;completed
                    (string-append (number->string (- stop start))
                                   " seconds"))
-                  ((and (> start 0) (> timestamp start))
-                   (string-append (number->string (- timestamp start))
+                  ((and (> start 0) (> now start) ;ongoing
+                        (memv (build-current-status build)
+                              (list (build-status started)
+                                    (build-status submitted)
+                                    (build-status scheduled))))
+                   (string-append (number->string (- now start))
                                   " seconds"))
                   (else "—")))))
       (tr (th "Finished")
