@@ -22,6 +22,7 @@
   #:use-module (fibers channels)
   #:autoload   (cuirass base) (spawn-gc-root-cleaner)
   #:autoload   (cuirass store) (ensure-path/retry
+                                with-store/non-blocking
                                 build-derivations&
                                 register-gc-roots
                                 %gc-root-directory)
@@ -223,7 +224,7 @@ process may use up to PARALLELISM cores.
 The publish server of the build server is added to the list of the store
 substitutes-urls.  This way derivations that are not present on the worker can
 still be substituted."
-  (with-store store
+  (with-store/non-blocking store
     (let ((address (server-address server))
           (log-port (server-log-port server))
           (publish-url (server-publish-url server))
