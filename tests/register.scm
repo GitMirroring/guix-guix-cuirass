@@ -26,6 +26,15 @@
 
 (define (start-process)
   (setenv "CUIRASS_LOGGING_LEVEL" "debug")
+  (setenv "CUIRASS_RUN_STATE_DIRECTORY"
+          (in-vicinity (or (getenv "TMPDIR") "/tmp")
+                       (string-append "cuirass-test-run-"
+                                      (number->string (getpid)))))
+
+  (%bridge-socket-file-name
+   (in-vicinity (getenv "CUIRASS_RUN_STATE_DIRECTORY")
+                "cuirass/bridge"))
+
   (spawn "cuirass"
          (list "cuirass" "register"
                "-S" (string-append (getenv "testsrcdir")

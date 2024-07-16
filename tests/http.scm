@@ -19,7 +19,8 @@
 ;;; You should have received a copy of the GNU General Public License
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
-(use-modules (cuirass http)
+(use-modules ((cuirass base) #:select (%bridge-socket-file-name))
+             (cuirass http)
              (cuirass database)
              (cuirass gitlab)
              (cuirass specification)
@@ -129,12 +130,19 @@
    (let ((pid #f))
      (dynamic-wind
        (lambda ()
+         (setenv "CUIRASS_RUN_STATE_DIRECTORY"
+                 (in-vicinity (or (getenv "TMPDIR") "/tmp")
+                              (string-append "cuirass-test-run-"
+                                             (number->string (getpid)))))
          (set! pid (spawn "cuirass"
                           (list "cuirass" "register"
                                 (string-append "--database="
                                                (%package-database))))))
        (lambda ()
-         exp ...)
+         (parameterize ((%bridge-socket-file-name
+                         (in-vicinity (getenv "CUIRASS_RUN_STATE_DIRECTORY")
+                                      "cuirass/bridge")))
+           exp ...))
        (lambda ()
          (format (current-error-port)
                  "terminating Cuirass (PID ~a)~%" pid)

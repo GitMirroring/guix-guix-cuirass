@@ -61,23 +61,28 @@
   (%package-database (pg-tmp))
   (%db (db-open)))
 
-(define %daemon-socket
+(define %daemon-socket-stem
   (in-vicinity (or (getenv "TMPDIR") "/tmp")
                "cuirass-test-daemon-socket"))
 
 (define (start-guix-daemon)
   "Start a custom @command{guix-daemon} and define all the relevant
 environment variables so that Guix clients will take to it."
-  (setenv "GUIX_DAEMON_SOCKET" %daemon-socket)
+  (define socket
+    (string-append %daemon-socket-stem "-"
+                   (number->string (getpid))))
+
+  (setenv "GUIX_DAEMON_SOCKET" socket)
   (setenv "GUIX_STATE_DIRECTORY"
           (in-vicinity (or (getenv "TMPDIR") "/tmp")
-                       "cuirass-test-var"))
+                       (string-append "cuirass-test-var-"
+                                      (number->string (getpid)))))
   (setenv "NIX_STORE"
           (in-vicinity (or (getenv "TMPDIR") "/tmp")
                        "cuirass-test-store"))
   (spawn "guix-daemon"
          (list "guix-daemon" "--disable-chroot"
-               (string-append "--listen=" %daemon-socket))))
+               (string-append "--listen=" socket))))
 
 (define-syntax-rule (with-guix-daemon exp ...)
   "Evaluate @var{exp}... in a context where a test instance of
