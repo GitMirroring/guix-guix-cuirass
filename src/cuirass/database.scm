@@ -2242,8 +2242,9 @@ Also restart the builds that were started on those workers."
   (with-db-connection db
     ;; Restart the builds that are marked as started on those workers.
     (let* ((restarted (exec-query/bind db "\
-UPDATE Builds SET status = -2, worker = null
-WHERE worker = ANY(" name-array ");")))
+UPDATE Builds SET status = " (build-status scheduled) ", worker = null
+WHERE status = " (build-status started) "
+  AND worker = ANY(" name-array ");")))
       (unless (zero? restarted)
         (log-info "restarted ~a builds that were on unresponsive workers"
                   restarted)))
