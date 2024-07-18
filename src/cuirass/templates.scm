@@ -742,8 +742,12 @@ the existing SPEC otherwise."
     (if (= (build-status failed) (build-current-status build))
         (if (= (build-weather new-failure) (build-current-weather build))
             `((p "Channel changes compared to the "
-                 (a (@ (href "/build/" ,(build-id (first history)) "/details"))
-                    "previous (successful) build")
+                 ,(match history
+                    (()
+                     "previous (successful) build")
+                    ((previous _ ...)
+                     `(a (@ (href "/build/" ,(build-id previous) "/details"))
+                         "previous (successful) build")))
                  ":"
                  ,(checkout-change-table channels
                                          previous-checkouts checkouts)))
