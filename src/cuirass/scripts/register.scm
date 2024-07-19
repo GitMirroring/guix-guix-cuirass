@@ -117,11 +117,11 @@
 
       (if (eof-object? command)
           (begin
-            (close-port socket)
-            (log-info "terminating bridge server after ~a commands"
-                      count))
+            (log-info "terminating bridge server after ~a commands (~s)"
+                      count socket)
+            (close-port socket))
           (begin
-            (log-debug "bridge received command: ~s" command)
+            (log-debug "bridge ~s received command: ~s" socket command)
 
             ;; Note: The protocol is bare-bones and unversioned; the 'cuirass'
             ;; processes are meant to be upgraded in lockstep.
@@ -198,7 +198,8 @@
       (match (accept socket (logior SOCK_NONBLOCK SOCK_CLOEXEC))
         ((connection . peer)
          (spawn-fiber (lambda ()
-                        (log-info "bridge accepted connection")
+                        (log-info "bridge accepted connection: ~s"
+                                  connection)
                         (serve-client connection)))
          (loop))))))
 
