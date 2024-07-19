@@ -562,22 +562,24 @@ User-agent: *
 Disallow: /
 Allow: /$\n")
 
-(define* (call-bridge message bridge #:optional default)
-  "Send MESSAGE over BRIDGE and return its reply.  If BRIDGE is #f or if a
-bogus reply is received, return DEFAULT."
-  (if bridge
-      (catch 'system-error
-        (lambda ()
-          ;; This is the poor developer's RPC, to be replaced by Goblins.
-          (write message bridge)
-          (newline bridge)
-          (match (read bridge)
-            (`(reply ,value) value)
-            (_ default)))
-        (lambda args
-          (log-error "failed to send message over the bridge: ~a"
-                     (strerror (system-error-errno args)))
-          default))
+(define* (call-bridge message connections #:optional default)
+  "Send MESSAGE over one of the bridge connections in the CONNECTIONS pool and
+return its reply.  If CONNECTIONS is #f or if a bogus reply is received,
+return DEFAULT."
+  (if connections
+      (with-resource-from-pool connections bridge
+        (catch 'system-error
+          (lambda ()
+            ;; This is the poor developer's RPC, to be replaced by Goblins.
+            (write message bridge)
+            (newline bridge)
+            (match (read bridge)
+              (`(reply ,value) value)
+              (_ default)))
+          (lambda args
+            (log-error "failed to send message over the bridge: ~a"
+                       (strerror (system-error-errno args)))
+            default)))
       default))
 
 (define (url-handler bridge request body)
@@ -1462,23 +1464,39 @@ bogus reply is received, return DEFAULT."
     (_
      (respond-not-found (uri->string (request-uri request))))))
 
+(define %bridge-connection-count
+  ;; Number of connections to the bridge to use in the connection pool.  This
+  ;; can limit web server parallelism: for instance, each evaluation page
+  ;; needs to talk over the bridge, so we could only serve this many
+  ;; evaluation pages concurrently.
+  8)
+
 (define* (run-cuirass-server #:key (host "localhost") (port 8080)
                              (bridge-socket-file-name
                               (%bridge-socket-file-name)))
+  (define (open-bridge-socket)
+    (let ((sock (socket AF_UNIX
+                        (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
+                        0)))
+      (connect sock AF_UNIX bridge-socket-file-name)
+      sock))
+
   (let* ((host-info  (gethostbyname host))
          (address    (inet-ntop (hostent:addrtype host-info)
                                 (car (hostent:addr-list host-info)))))
     (log-info "listening on ~A:~A" address port)
 
     ;; With 'cuirass web' running as a separate process, we need to open a
-    ;; connection over the "bridge" to talk to the 'cuirass register' process.
-    (let ((bridge (and bridge-socket-file-name
-                       (socket AF_UNIX
-                               (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
-                               0))))
-      (when bridge
-        (log-info "connecting to bridge at '~a'" bridge-socket-file-name)
-        (connect bridge AF_UNIX bridge-socket-file-name))
+    ;; pool of connections to the "bridge" to talk to the 'cuirass register'
+    ;; process.
+    (let ((connections (and bridge-socket-file-name
+                            (unfold (cut >= <> %bridge-connection-count)
+                                    (lambda (_) (open-bridge-socket))
+                                    1+
+                                    0))))
+      (when connections
+        (log-info "connected to bridge at '~a' (~a connection pool)"
+                  bridge-socket-file-name (length connections)))
 
       ;; Here we use our own web backend, call 'fiberized'.  We cannot use the
       ;; 'fibers' backend that comes with Fibers 1.0.0 because it does its own
@@ -1494,7 +1512,8 @@ bogus reply is received, return DEFAULT."
       ;;
       ;; XXX: We don't do 'call-with-sigint' like 'run-server' does.
       (let* ((impl (lookup-server-impl 'fiberized))
-             (server (open-server impl `(#:host ,address #:port ,port))))
+             (server (open-server impl `(#:host ,address #:port ,port)))
+             (bridge (make-resource-pool connections 'bridge-connection)))
         (let loop ()
           (let ((client request body (read-client impl server)))
             ;; Spawn a fiber to handle REQUEST and reply to CLIENT.

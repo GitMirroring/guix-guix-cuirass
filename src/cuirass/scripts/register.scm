@@ -105,7 +105,7 @@
     (chmod (dirname file) #o700)
     (false-if-exception (delete-file file))
     (bind sock AF_UNIX file)
-    (listen sock 2)
+    (listen sock 64)
     sock))
 
 (define (bridge channel                           ;currently unused
