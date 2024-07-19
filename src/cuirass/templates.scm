@@ -740,14 +740,11 @@ the existing SPEC otherwise."
   (define (build-failure-info build)
     ;; If BUILD failed, provide hints as to the origin of the failure.
     (if (= (build-status failed) (build-current-status build))
-        (if (= (build-weather new-failure) (build-current-weather build))
+        (if (and (= (build-weather new-failure) (build-current-weather build))
+                 (pair? history) (pair? previous-checkouts) (pair? checkouts))
             `((p "Channel changes compared to the "
-                 ,(match history
-                    (()
-                     "previous (successful) build")
-                    ((previous _ ...)
-                     `(a (@ (href "/build/" ,(build-id previous) "/details"))
-                         "previous (successful) build")))
+                 (a (@ (href "/build/" ,(build-id (first history)) "/details"))
+                      "previous (successful) build")
                  ":"
                  ,(checkout-change-table channels
                                          previous-checkouts checkouts)))
