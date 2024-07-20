@@ -239,7 +239,8 @@
               (gc-root-ttl (time-second
                             (string->duration (option-ref opts 'ttl "30d"))))
               (evaluation-ttl (time-second
-                               (string->duration (option-ref opts 'ttl "24m"))))
+                               (string->duration
+                                (option-ref opts 'evaluation-ttl "24m"))))
               (max-parallel-evaluations
                (or (and=> (option-ref opts 'parallel-evaluations #f)
                           string->number)
