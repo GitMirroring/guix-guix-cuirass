@@ -22,6 +22,7 @@
   #:autoload   (guix derivations) (build-derivations
                                    derivation-path->output-paths)
   #:use-module ((guix config) #:select (%state-directory))
+  #:autoload   (guix serialization) (nar-error? nar-error-file)
   #:autoload   (cuirass logging) (log-info log-warning log-error)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-34)
@@ -163,6 +164,10 @@ substituting it as necessary.  Retry up to MAX-RETRIES times upon
     (guard (c ((store-protocol-error? c)
                (log-warning "failed to substitute ~a: ~a"
                             item (store-protocol-error-message c))
+               #f)
+              ((nar-error? c)              ;substituter terminated prematurely
+               (log-warning "failed to substitute ~a: error while restoring '~a'"
+                            item (nar-error-file c))
                #f))
       (ensure-path store item)))
 
