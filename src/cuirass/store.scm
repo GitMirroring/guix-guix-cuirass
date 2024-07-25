@@ -174,7 +174,7 @@ substituting it as necessary.  Retry up to MAX-RETRIES times upon
   (let loop ((iterations 0))
     (or (available-item? item)
         (if (< iterations max-retries)
-            (let ((delay (+ 60 (* iterations 30))))
+            (let ((delay (+ 60 (* iterations 15))))
               ;; 'guix substitute' maintains a narinfo cache, with a default
               ;; TTL of 10mn for negative lookups.
               (log-info "retrying substitution of ~a in ~as"
