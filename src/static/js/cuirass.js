@@ -150,7 +150,9 @@ ready(() => {
                 case 0:
                     return '#9f9';	/* high contrast with others */
                 case 1:
-                case 2:
+                    return 'red';
+                case 2: // failed-dependency
+                    return 'lightcoral';
                 case 3:
                 case 4:
                     return 'red';
