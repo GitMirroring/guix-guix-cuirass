@@ -364,8 +364,11 @@ PRIVATE-KEY to sign narinfos."
 
          ;; Note: Don't use 'call-with-gzip-output-port' since it's
          ;; implemented in terms of 'dynamic-wind' as of Guile-Zlib 0.1.0,
-         ;; making it unsuitable in a fiberized program.
-         (let ((compressed (make-gzip-output-port sock)))
+         ;; making it unsuitable in a fiberized program.  Also, do not use
+         ;; 'make-gzip-output-port' since that passes the O_NONBLOCK file
+         ;; descriptor to 'gzwrite', which does not know how to deal with
+         ;; EAGAIN.
+         (let ((compressed (make-zlib-output-port sock #:format 'gzip)))
            (catch #t
              (lambda ()
                (dump-port log compressed)
