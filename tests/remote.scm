@@ -38,8 +38,10 @@
              (avahi client)
              (squee)
              (simple-zmq)
+             ((zlib) #:select (call-with-gzip-input-port))
              (rnrs bytevectors)
              (ice-9 binary-ports)
+             (ice-9 textual-ports)
              (srfi srfi-34)
              (srfi srfi-64)
              (ice-9 match)
@@ -91,10 +93,12 @@
        (let ((exp #~(let ((nonce (list #$(car (gettimeofday))
                                        #$(getpid))))
                       (setvbuf (current-output-port) 'line)
-                      (display "Build process taking a nap...\n")
+                      (display "Starting build process.\n")
                       (when #$sleep
-                        (sleep #$sleep))
-                      (display "Waking up!\n")
+                        (display "Build process taking a nap...\n")
+                        (sleep #$sleep)
+                        (display "Waking up!\n"))
+                      (display "Completing build process.\n")
                       (mkdir #$output))))
          (gexp->derivation "foo" exp))))))
 
@@ -216,6 +220,16 @@
      #:times 10
      #:delay 1))
 
+  (test-assert "build log for success"
+    (let* ((drv (force drv))
+           (hash (store-path-hash-part drv)))
+      (call-with-input-file (in-vicinity "tests/cache"
+                                         (string-append hash ".log.gz"))
+        (lambda (log)
+          (string-contains (call-with-gzip-input-port log get-string-all)
+                           "Starting build process.
+Completing build process.\n")))))
+
   (test-assert "build timeout"
     (begin
       (db-add-build (make-build #:drv (force drv-with-timeout)
@@ -228,6 +242,16 @@
               (build-status failed)))
        #:times 10
        #:delay 1)))
+
+  (test-assert "build log for timeout"
+    (let* ((drv (force drv-with-timeout))
+           (hash (store-path-hash-part drv)))
+      (call-with-input-file (in-vicinity "tests/cache"
+                                         (string-append hash ".log.gz"))
+        (lambda (log)
+          (let ((str (call-with-gzip-input-port log get-string-all)))
+            (and (string-contains str "Starting build process.")
+                 (not (string-contains str "Completing build process."))))))))
 
   (test-assert "worker restart"
     (begin
