@@ -210,6 +210,40 @@ ADDRESS and PORT."
   (let ((port (atomic-box-ref %local-publish-port)))
     (publish-url address port)))
 
+(define* (perform-build store drv worker server reply)
+  "Build DRV as WORKER, calling REPLY to send build status messages, and writing
+the compressed build log to SERVER."
+  (reply (build-started-message drv (worker-name worker)))
+
+  (guard (c ((store-protocol-error? c)
+             (log-info (G_ "~a: derivation `~a' build failed: ~a")
+                       (worker-name worker) drv
+                       (store-protocol-error-message c))
+             (reply (build-failed-message drv (worker-publish-url worker))))
+            (else
+             ;; We might get '&nar-error' or EPIPE when the 'cuirass
+             ;; remote-server' process terminates prematurely.
+             (log-error
+              (G_ "~a: unexpected error while building '~a': ~s")
+              worker-name drv c)
+             (reply (build-failed-message drv (worker-publish-url worker)))))
+    (let ((port finish (build-derivations& store (list drv))))
+      (catch #t
+        (lambda ()
+          (send-log (server-address server) (server-log-port server)
+                    drv port))
+        (lambda args
+          (log-error (G_ "could not send ~a log to ~a:~a; discarding it")
+                     drv (server-address server) (server-log-port server))
+          (dump-port port (%make-void-port "w"))))
+      (close-port port)
+      (finish)
+
+      (log-info (G_ "~a: derivation ~a build succeeded.")
+                (worker-name worker) drv)
+      (register-gc-roots drv)
+      (reply (build-succeeded-message drv (worker-publish-url worker))))))
+
 (define* (run-build drv server
                     #:key
                     reply
@@ -225,11 +259,7 @@ The publish server of the build server is added to the list of the store
 substitutes-urls.  This way derivations that are not present on the worker can
 still be substituted."
   (with-store/non-blocking store
-    (let ((address (server-address server))
-          (log-port (server-log-port server))
-          (publish-url (server-publish-url server))
-          (local-publish-url (worker-publish-url worker))
-          (name (worker-name worker)))
+    (let ((publish-url (server-publish-url server)))
       ;; TODO: Choose PARALLELISM dynamically based on the number of currently
       ;; running jobs and/or the current load.
       (set-build-options* store (if publish-url
@@ -242,37 +272,10 @@ still be substituted."
       ;; Before building DRV, try hard to retrieve it.  Send a "build started"
       ;; message only when DRV could actually be retrieved.
       (if (ensure-path/retry store drv)
-          (begin
-            (reply (build-started-message drv name))
-            (guard (c ((store-protocol-error? c)
-                       (log-info (G_ "~a: derivation `~a' build failed: ~a")
-                                 name drv (store-protocol-error-message c))
-                       (reply (build-failed-message drv local-publish-url)))
-                      (else
-                       ;; We might get '&nar-error' or EPIPE when the 'cuirass
-                       ;; remote-server' process terminates prematurely.
-                       (log-error
-                        (G_ "~a: unexpected error while building '~a': ~s")
-                        name drv c)
-                       (reply (build-failed-message drv local-publish-url))))
-              (let ((port finish (build-derivations& store (list drv))))
-                (catch #t
-                  (lambda ()
-                    (send-log address log-port drv port))
-                  (lambda args
-                    (log-error (G_ "could not send ~a log to ~a:~a; discarding it")
-                               drv address log-port)
-                    (dump-port port (%make-void-port "w"))))
-                (close-port port)
-                (finish)
-
-                (log-info (G_ "~a: derivation ~a build succeeded.")
-                          name drv)
-                (register-gc-roots drv)
-                (reply (build-succeeded-message drv local-publish-url)))))
+          (perform-build store drv worker server reply)
           (begin
             (log-error "~a cannot be fetched; not building it" drv)
-            (reply (build-rejected-message drv name)))))))
+            (reply (build-rejected-message drv (worker-name worker))))))))
 
 (define* (run-command command server
                       #:key
