@@ -387,7 +387,48 @@
        (json-string->scm
         (utf8->string
          (http-get-body
-          (test-cuirass-uri "/api/jobs/history?spec=guix&names=fake-job&nr=10"))))))
+          (test-cuirass-uri
+           "/api/jobs/history?spec=guix&names=fake-job&nr=10"))))))
+
+   (test-equal "/admin/specification/add"
+     `(dynamically-added ("aarch64-linux" "x86_64-linux")
+                         system-tests
+                         7777 1
+                         ((guix "http://example.org/guix" "main")
+                          (whatever "http://example.org/whatever" "main")))
+     (begin
+       ;; Create a jobset via a POST request and ensure it then appears in the
+       ;; database.
+       (http-post (test-cuirass-uri "/admin/specification/add")
+                  #:body (string-append "name=dynamically-added&"
+                                        "build=system-tests&"
+                                        "channel-name=guix&"
+                                        "channel-url="
+                                        (uri-encode "http://example.org/guix")
+                                        "&"
+                                        "channel-branch=main&"
+                                        "channel-name=whatever&"
+                                        "channel-url="
+                                        (uri-encode
+                                         "http://example.org/whatever")
+                                        "&"
+                                        "channel-branch=main&"
+                                        "x86_64-linux=1&aarch64-linux=1&"
+                                        "period=7777&priority=1"))
+       (and (= 200
+               (response-code
+                (http-get (test-cuirass-uri "/jobset/dynamically-added"))))
+            (let ((spec (db-get-specification 'dynamically-added)))
+              (list (specification-name spec)
+                    (specification-systems spec)
+                    (specification-build spec)
+                    (specification-period spec)
+                    (specification-priority spec)
+                    (map (lambda (channel)
+                           (list (channel-name channel)
+                                 (channel-url channel)
+                                 (channel-branch channel)))
+                         (specification-channels spec)))))))
 
    (test-equal "/admin/gitlab/event creates a spec from a new merge request"
      (specification-name mr-spec)

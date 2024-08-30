@@ -459,7 +459,7 @@ into a specification record and return it."
                                       param)))))))
          (channels (map (lambda (name url branch)
                           (channel
-                           (name name)
+                           (name (string->symbol name))
                            (url url)
                            (branch branch)))
                         (filter-field 'channel-name)
