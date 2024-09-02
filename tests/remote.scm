@@ -40,6 +40,7 @@
              (simple-zmq)
              ((zlib) #:select (call-with-gzip-input-port))
              (rnrs bytevectors)
+             (ice-9 iconv)
              (ice-9 binary-ports)
              (ice-9 textual-ports)
              (srfi srfi-34)
@@ -190,6 +191,19 @@
                                      (list #vu8(0 77 77 77 77)
                                            #vu8(4 5 6 7 8)
                                            #vu8(4 5 6 7 8)))
+      (zmq-close-socket socket)))
+
+  (test-assert "send sexps with wrong encoding"
+    ;; Sending a message that is not UTF-8-encoded used to crash 'cuirass
+    ;; remote-server': <https://issues.guix.gnu.org/71936>.
+    (let* ((context (zmq-create-context))
+           (socket (zmq-create-socket context ZMQ_DEALER)))
+      (zmq-connect socket "tcp://127.0.0.1:5555")
+      (zmq-send-msg-parts-bytevector socket
+                                     (list #vu8()
+                                           (string->bytevector
+                                            "(wtf? λ)" "UTF-32"
+                                            'error)))
       (zmq-close-socket socket)))
 
   (test-equal "no workers"                        ;initially no workers

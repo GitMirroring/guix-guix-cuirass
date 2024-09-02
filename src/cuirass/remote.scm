@@ -501,12 +501,19 @@ within TIMEOUT seconds."
       ;; underlying message object, which may be freed and reused behind our
       ;; back.
       (match (zmq-message-receive* socket)
-        ((sender (= zmq-message-size 0) data)
-         (values (call-with-input-string (bv->string
-                                          (zmq-message-content data))
-                   read)
-                 (bytevector-copy (zmq-message-content sender))
-                 (zmq-message-gets data "Peer-Address")))
+        ((and lst (sender (= zmq-message-size 0) data))
+         (let* ((address (zmq-message-gets data "Peer-Address"))
+                (str (catch 'decoding-error
+                      (lambda ()
+                        (bv->string (zmq-message-content data)))
+                      (lambda args
+                        (raise (condition
+                                (&invalid-message-error
+                                 (message-parts lst)
+                                 (sender-address address))))))))
+           (values (call-with-input-string str read)
+                   (bytevector-copy (zmq-message-content sender))
+                   address)))
         ((sender (and message (= zmq-message-size 0)))
          (values *unspecified*
                  (bytevector-copy (zmq-message-content sender))
@@ -521,8 +528,13 @@ within TIMEOUT seconds."
                                            (sender-address address)))))))
       (match (zmq-get-msg-parts-bytevector socket '())
         ((#vu8() data)
-         (call-with-input-string (bv->string data)
-           read))
+         (catch 'decoding-error
+           (lambda ()
+             (call-with-input-string (bv->string data) read))
+           (lambda args
+             (raise (condition
+                     (&invalid-message-error
+                      (message-parts (list #vu8() data))))))))
         ((#vu8())
          *unspecified*)
         (lst
