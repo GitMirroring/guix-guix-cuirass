@@ -84,23 +84,29 @@
     (kill server SIGINT)
     (waitpid server)))
 
-(define* (dummy-drv #:optional sleep)
-  (with-store store
-    (derivation-file-name
-     (run-with-store store
-       ;; Add a nonce to make sure a new derivation is built each time we run
-       ;; the tests.
-       (let ((exp #~(let ((nonce (list #$(car (gettimeofday))
-                                       #$(getpid))))
-                      (setvbuf (current-output-port) 'line)
-                      (display "Starting build process.\n")
-                      (when #$sleep
-                        (display "Build process taking a nap...\n")
-                        (sleep #$sleep)
-                        (display "Waking up!\n"))
-                      (display "Completing build process.\n")
-                      (mkdir #$output))))
-         (gexp->derivation "foo" exp))))))
+(define* (dummy-drv #:optional sleep #:key (name "foo") dependency message)
+  (let ((dependency (and=> dependency read-derivation-from-file)))
+    (with-store store
+      (derivation-file-name
+       (run-with-store store
+         ;; Add a nonce to make sure a new derivation is built each time we run
+         ;; the tests.
+         (let ((exp #~(let ((nonce '(#$(car (gettimeofday))
+                                     #$(cdr (gettimeofday))
+                                     #$(getpid))))
+                        (setvbuf (current-output-port) 'line)
+                        (display "Starting build process.\n")
+                        (when #$message
+                          (display #$message))
+                        (when #$dependency
+                          (format #t "Dependency is: ~a.~%" #$dependency))
+                        (when #$sleep
+                          (display "Build process taking a nap...\n")
+                          (sleep #$sleep)
+                          (display "Waking up!\n"))
+                        (display "Completing build process.\n")
+                        (mkdir #$output))))
+           (gexp->derivation name exp)))))))
 
 (define drv
   (delay (dummy-drv)))
@@ -111,6 +117,7 @@
 (define* (make-build #:key
                      drv
                      output
+                     (status (build-status scheduled))
                      (timeout 0))
   (build (derivation drv)
          (evaluation-id 1)
@@ -119,7 +126,7 @@
          (system "x86_64-linux")
          (nix-name "fake-1.0")
          (log "unused so far")
-         (status (build-status scheduled))
+         (status status)
          (outputs (list (make-output (item output)
                                      (derivation drv))))
          (creation-time 501347493)
@@ -252,6 +259,42 @@ Completing build process.\n"))
     (let ((str (build-log (force drv-with-timeout))))
       (and (string-contains str "Starting build process.")
            (not (string-contains str "Completing build process.")))))
+
+  (test-equal "build with dependency"
+    (list (build-status succeeded) (build-status succeeded)
+          #f #t                                  ;build log of dependency
+          #f #t)                                 ;build log of main derivation
+
+    ;; Create the graph DRV -> DEPENDENCY -> GHOST, where DRV and DEPENDENCY
+    ;; each have a corresponding build, but GHOST doesn't, and arrange so that
+    ;; DRV is picked up.  Each one should get built independently, the
+    ;; corresponding build status should be updated, and build logs should
+    ;; match.
+    (let* ((ghost (dummy-drv #:name "ghost-dep"
+                             #:message "This is the ghost dependency.\n"))
+           (dependency (dummy-drv #:name "dep"
+                                  #:message "This is the dependency.\n"
+                                  #:dependency ghost))
+           (drv (dummy-drv #:name "drv-with-dep" #:dependency dependency)))
+      (db-add-build (make-build #:drv dependency #:output "fake-3"
+                                #:status (build-status canceled)))
+      (db-add-build (make-build #:drv drv #:output "fake-4"))
+      (retry
+       (lambda ()
+         (and (= (build-current-status (db-get-build drv))
+                 (build-status succeeded))
+              (list (build-current-status (db-get-build drv))
+                    (build-current-status (db-get-build dependency))
+                    (->bool (string-contains (build-log dependency)
+                                             "the ghost dependency"))
+                    (->bool (string-contains (build-log dependency)
+                                             "the dependency"))
+                    (->bool (string-contains (build-log drv)
+                                             "dependency"))
+                    (->bool (string-contains (build-log dependency)
+                                             "build process")))))
+       #:times 10
+       #:delay 1)))
 
   (test-assert "worker restart"
     (begin

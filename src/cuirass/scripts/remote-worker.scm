@@ -46,6 +46,8 @@
                           store-error?
                           store-protocol-error?
                           store-protocol-error-message
+                          valid-path?
+                          build-things
                           with-store))
   #:use-module (guix ui)
   #:use-module (guix utils)
@@ -244,6 +246,13 @@ the compressed build log to SERVER."
       (register-gc-roots drv)
       (reply (build-succeeded-message drv (worker-publish-url worker))))))
 
+(define (derivation-built? store drv)
+  "Return true if all the outputs of DRV are in STORE."
+  (every (match-lambda
+           ((_ . output)
+            (valid-path? store (derivation-output-path output))))
+         (derivation-outputs drv)))
+
 (define* (run-build drv server
                     #:key
                     reply
@@ -272,7 +281,35 @@ still be substituted."
       ;; Before building DRV, try hard to retrieve it.  Send a "build started"
       ;; message only when DRV could actually be retrieved.
       (if (ensure-path/retry store drv)
-          (perform-build store drv worker server reply)
+
+          ;; Compute DRV's build plan and build each dependency separately so
+          ;; that each individual build is reported to 'remote-server'.
+          (let* ((inputs (list (derivation-input
+                                (read-derivation-from-file drv))))
+                 (build substitute (derivation-build-plan store inputs)))
+            (unless (null? substitute)
+              (log-info "~a: substituting ~a inputs for ~a"
+                        (worker-name worker) (length substitute) drv)
+              (guard (c ((store-protocol-error? c)
+                         (log-error "~a: failed to substitute inputs for ~a: ~a"
+                                    (worker-name worker) drv
+                                    (store-protocol-error-message c))))
+                (build-things store substitute)))
+
+            (if (and (null? build)
+                     (derivation-built? store (read-derivation-from-file drv)))
+                (begin
+                  (log-info "~a: ~a was already built" (worker-name worker) drv)
+                  (reply
+                   (build-succeeded-message drv
+                                            (worker-publish-url worker))))
+                (let ((build (if (null? build) (list drv) build)))
+                  (log-info "~a: build plan of '~a' includes ~a derivations"
+                            (worker-name worker) drv (length build))
+                  (for-each (lambda (drv)
+                              (perform-build store (derivation-file-name drv)
+                                             worker server reply))
+                            build))))
           (begin
             (log-error "~a cannot be fetched; not building it" drv)
             (reply (build-rejected-message drv (worker-name worker))))))))
