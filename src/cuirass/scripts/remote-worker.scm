@@ -47,6 +47,7 @@
                           store-protocol-error?
                           store-protocol-error-message
                           valid-path?
+                          substitutable-path
                           build-things
                           with-store))
   #:use-module (guix ui)
@@ -294,7 +295,7 @@ still be substituted."
                          (log-error "~a: failed to substitute inputs for ~a: ~a"
                                     (worker-name worker) drv
                                     (store-protocol-error-message c))))
-                (build-things store substitute)))
+                (build-things store (map substitutable-path substitute))))
 
             (if (and (null? build)
                      (derivation-built? store (read-derivation-from-file drv)))
