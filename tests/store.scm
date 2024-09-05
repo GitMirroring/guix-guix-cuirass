@@ -30,7 +30,7 @@
 (define %seed
   (logxor (cdr (gettimeofday))
           (car (gettimeofday))
-          (cdr (gettimeofday))))
+          (getpid)))
 
 (define %state
   (seed->random-state %seed))
