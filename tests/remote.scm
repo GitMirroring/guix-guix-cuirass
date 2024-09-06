@@ -296,6 +296,29 @@ Completing build process.\n"))
        #:times 10
        #:delay 1)))
 
+  (test-assert "build with failing dependency"
+    ;; When a build depends on a failing derivation with no corresponding
+    ;; build entry, that build must be marked as failing.
+    (let* ((dependency (with-store store
+                         (derivation-file-name
+                          (run-with-store store
+                            (gexp->derivation "dep-that-fails"
+                                              #~(begin
+                                                  (format #t "\
+Failing dependency ~s.\n"
+                                                          #$output)
+                                                  (exit 1)))))))
+           (drv (dummy-drv #:name "drv-with-dep-that-fails"
+                           #:dependency dependency)))
+      (db-add-build (make-build #:drv drv #:output "fake-5"))
+      (retry
+       (lambda ()
+         (and (= (build-current-status (db-get-build drv))
+                 (build-status failed))
+              (not (stat (build-log-file drv) #f))))
+       #:times 10
+       #:delay 1)))
+
   (test-assert "worker restart"
     (begin
       (stop-worker)

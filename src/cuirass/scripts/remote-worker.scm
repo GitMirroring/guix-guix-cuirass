@@ -215,21 +215,24 @@ ADDRESS and PORT."
 
 (define* (perform-build store drv worker server reply)
   "Build DRV as WORKER, calling REPLY to send build status messages, and writing
-the compressed build log to SERVER."
+the compressed build log to SERVER.  Re-raise exceptions."
+  (log-info "~a: building '~a'" (worker-name worker) drv)
   (reply (build-started-message drv (worker-name worker)))
 
   (guard (c ((store-protocol-error? c)
              (log-info (G_ "~a: derivation `~a' build failed: ~a")
                        (worker-name worker) drv
                        (store-protocol-error-message c))
-             (reply (build-failed-message drv (worker-publish-url worker))))
+             (reply (build-failed-message drv (worker-publish-url worker)))
+             (raise c))
             (else
              ;; We might get '&nar-error' or EPIPE when the 'cuirass
              ;; remote-server' process terminates prematurely.
              (log-error
               (G_ "~a: unexpected error while building '~a': ~s")
               worker-name drv c)
-             (reply (build-failed-message drv (worker-publish-url worker)))))
+             (reply (build-failed-message drv (worker-publish-url worker)))
+             (raise c)))
     (let ((port finish (build-derivations& store (list drv))))
       (catch #t
         (lambda ()
@@ -305,12 +308,23 @@ still be substituted."
                    (build-succeeded-message drv
                                             (worker-publish-url worker))))
                 (let ((build (if (null? build) (list drv) build)))
+                  ;; Build DRV and its dependencies, sending a "build failed"
+                  ;; message as soon as one of them fails.
+                  ;; XXX: Assuming BUILD is in topological order.
                   (log-info "~a: build plan of '~a' includes ~a derivations"
                             (worker-name worker) drv (length build))
-                  (for-each (lambda (drv)
-                              (perform-build store (derivation-file-name drv)
-                                             worker server reply))
-                            build))))
+                  (guard (c (#t                   ;catch all
+                             ;; TODO: Distinguish between 'failed' and
+                             ;; 'failed-dependency'.
+                             (log-info "~a: '~a' or one of its dependencies \
+failed to build"
+                                       (worker-name worker) drv)
+                             (reply (build-failed-message
+                                     drv (worker-publish-url worker)))))
+                    (for-each (lambda (drv)
+                                (perform-build store (derivation-file-name drv)
+                                               worker server reply))
+                              build)))))
           (begin
             (log-error "~a cannot be fetched; not building it" drv)
             (reply (build-rejected-message drv (worker-name worker))))))))
@@ -327,7 +341,7 @@ command.  REPLY is a procedure that can be used to reply to this server."
              ('max-silent max-silent)
              ('timestamp timestamp)
              ('system system))
-     (log-info (G_ "~a: building derivation `~a' (system: ~a)")
+     (log-info (G_ "~a: preparing to build derivation `~a' (system: ~a)")
                (worker-name worker) drv system)
      (run-build drv server
                 #:reply reply
