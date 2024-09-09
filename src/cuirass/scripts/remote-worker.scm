@@ -230,7 +230,7 @@ the compressed build log to SERVER.  Re-raise exceptions."
              ;; remote-server' process terminates prematurely.
              (log-error
               (G_ "~a: unexpected error while building '~a': ~s")
-              worker-name drv c)
+              (worker-name worker) drv c)
              (reply (build-failed-message drv (worker-publish-url worker)))
              (raise c)))
     (let ((port finish (build-derivations& store (list drv))))
