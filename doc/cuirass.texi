@@ -1162,7 +1162,7 @@ specification can be optained with the API "/api/jobs/history".
 This request accepts three mandatory parameters.
 
 @table @code
-@item specification
+@item spec
 The specification name. This parameter is @emph{mandatory}.
 
 @item names
