@@ -298,7 +298,7 @@ Completing build process.\n"))
 
   (test-assert "build with failing dependency"
     ;; When a build depends on a failing derivation with no corresponding
-    ;; build entry, that build must be marked as failing.
+    ;; build entry, that build must be marked as 'failed-dependency'.
     (let* ((dependency (with-store store
                          (derivation-file-name
                           (run-with-store store
@@ -314,7 +314,7 @@ Failing dependency ~s.\n"
       (retry
        (lambda ()
          (and (= (build-current-status (db-get-build drv))
-                 (build-status failed))
+                 (build-status failed-dependency))
               (not (stat (build-log-file drv) #f))))
        #:times 10
        #:delay 1)))

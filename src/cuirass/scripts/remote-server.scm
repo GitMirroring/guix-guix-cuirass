@@ -508,6 +508,11 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
              (log-debug "fetching required for ~a (fail)" drv)
              (put-message fetch-worker command)
              #t)
+            (('build-dependency-failed ('drv drv) ('url url)
+                                       ('dependency dependency) _ ...)
+             (log-info "build failed: dependency '~a' of '~a'"
+                       dependency drv)
+             (db-update-build-status! drv (build-status failed-dependency)))
             (('worker-ready worker properties ...)
              (update-worker worker properties))
             (`(worker-request-info)

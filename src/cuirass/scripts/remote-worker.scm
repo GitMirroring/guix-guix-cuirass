@@ -271,6 +271,44 @@ process may use up to PARALLELISM cores.
 The publish server of the build server is added to the list of the store
 substitutes-urls.  This way derivations that are not present on the worker can
 still be substituted."
+  (define (run-build-plan store drv build)
+    ;; Build DRV and its dependencies, sending a "build failed" message as
+    ;; soon as one of them fails.
+    ;; XXX: Assuming BUILD is in topological order.
+    (log-info "~a: build plan of '~a' includes ~a derivations"
+              (worker-name worker) drv (length build))
+
+    (let loop ((build build))
+      (match build
+        (()
+         (log-info "~a: done building '~a' and its dependencies"
+                   (worker-name worker) drv))
+        ((head tail ...)
+         (and (guard (c (#t                       ;catch all
+                         (if (string=? drv (derivation-file-name head))
+                             (begin
+                               (log-info "~a: '~a' failed to build"
+                                         (worker-name worker) drv)
+                               (reply (build-failed-message
+                                       drv
+                                       (worker-publish-url worker))))
+                             (begin
+                               (log-info "~a: '~a' failed to build\
+ (dependency of ~a)"
+                                         (worker-name worker)
+                                         (derivation-file-name head)
+                                         drv)
+                               (reply
+                                (build-dependency-failed-message
+                                 drv
+                                 (worker-publish-url worker)
+                                 (derivation-file-name head)))))
+                         #f))
+                (perform-build store (derivation-file-name head)
+                               worker server reply)
+                #t)
+              (loop tail))))))
+
   (with-store/non-blocking store
     (let ((publish-url (server-publish-url server)))
       ;; TODO: Choose PARALLELISM dynamically based on the number of currently
@@ -308,23 +346,7 @@ still be substituted."
                    (build-succeeded-message drv
                                             (worker-publish-url worker))))
                 (let ((build (if (null? build) (list drv) build)))
-                  ;; Build DRV and its dependencies, sending a "build failed"
-                  ;; message as soon as one of them fails.
-                  ;; XXX: Assuming BUILD is in topological order.
-                  (log-info "~a: build plan of '~a' includes ~a derivations"
-                            (worker-name worker) drv (length build))
-                  (guard (c (#t                   ;catch all
-                             ;; TODO: Distinguish between 'failed' and
-                             ;; 'failed-dependency'.
-                             (log-info "~a: '~a' or one of its dependencies \
-failed to build"
-                                       (worker-name worker) drv)
-                             (reply (build-failed-message
-                                     drv (worker-publish-url worker)))))
-                    (for-each (lambda (drv)
-                                (perform-build store (derivation-file-name drv)
-                                               worker server reply))
-                              build)))))
+                  (run-build-plan store drv build))))
           (begin
             (log-error "~a cannot be fetched; not building it" drv)
             (reply (build-rejected-message drv (worker-name worker))))))))

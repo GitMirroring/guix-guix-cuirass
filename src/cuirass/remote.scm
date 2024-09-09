@@ -82,6 +82,7 @@
             build-started-message
             build-rejected-message
             build-failed-message
+            build-dependency-failed-message
             build-succeeded-message
             worker-ping
             worker-ready-message
@@ -572,6 +573,11 @@ within TIMEOUT seconds."
 (define* (build-failed-message drv url #:optional log)
   "Return a message that indicates that the build of DRV has failed."
   `(build-failed (drv ,drv) (url ,url) (log ,log)))
+
+(define (build-dependency-failed-message drv url dependency)
+  "Return a message indicating that DEPENDENCY, a derivation of DRV, fails to
+build."
+  `(build-dependency-failed (drv ,drv) (url ,url) (dependency ,dependency)))
 
 (define* (build-succeeded-message drv url #:optional log)
   "Return a message that indicates that the build of DRV is done."
