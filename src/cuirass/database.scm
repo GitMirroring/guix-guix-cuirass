@@ -216,6 +216,7 @@
             db-get-worker
             db-get-workers
             db-worker-current-builds
+            db-reschedule-stale-builds
             db-remove-workers
             db-clear-workers
             db-clear-build-queue
@@ -2231,6 +2232,18 @@ Builds.starttime DESC, Builds.id DESC;"))
   ;; switched back to "scheduled".
   (* 30 60))
 
+(define (db-reschedule-stale-builds)
+  "Reschedule builds that have been in \"submitted\" state for too long."
+  (with-db-connection db
+    (let ((rescheduled (exec-query/bind db "UPDATE Builds
+SET status = " (build-status scheduled) "
+WHERE status = " (build-status submitted) " AND
+(extract(epoch from now())::int - starttime) > " %build-submission-timeout
+";")))
+      (unless (zero? rescheduled)
+        (log-info "rescheduled ~a builds that were submitted more than ~as ago"
+                  rescheduled %build-submission-timeout)))))
+
 (define (db-remove-workers names)
   "Remove workers with any of the given NAMES.
 Also restart the builds that were started on those workers."
@@ -2248,15 +2261,6 @@ WHERE status = " (build-status started) "
       (unless (zero? restarted)
         (log-info "restarted ~a builds that were on unresponsive workers"
                   restarted)))
-
-    (let ((rescheduled (exec-query/bind db "UPDATE Builds
-SET status = " (build-status scheduled) "
-WHERE status = " (build-status submitted) " AND
-(extract(epoch from now())::int - starttime) > " %build-submission-timeout
-";")))
-      (unless (zero? rescheduled)
-        (log-info "rescheduled ~a builds that were submitted more than ~as ago"
-                  rescheduled %build-submission-timeout)))
 
     (let ((removed (exec-query/bind db "DELETE FROM Workers
 WHERE name = ANY(" name-array ");")))

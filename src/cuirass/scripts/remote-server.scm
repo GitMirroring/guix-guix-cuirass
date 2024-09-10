@@ -381,9 +381,10 @@ requested received on its channel."
    (lambda ()
      (let loop ()
        (let ((resumable (db-update-resumable-builds!))
-             (failed (db-update-failed-builds!)))
-         (log-info "periodic update: ~a resumable, ~a failed builds"
-                   resumable failed))
+             (failed (db-update-failed-builds!))
+             (stale (db-reschedule-stale-builds)))
+         (log-info "periodic update: ~a resumable, ~a failed builds, ~a stale builds"
+                   resumable failed stale))
        (sleep 30)
        (loop)))))
 
