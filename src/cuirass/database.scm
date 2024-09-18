@@ -172,8 +172,6 @@
             db-get-first-build-failure
             db-add-build-dependencies
             db-get-build-dependencies
-            db-update-resumable-builds!
-            db-update-failed-builds!
             db-register-builds
             db-update-build-status!
             db-update-build-worker!
@@ -1189,35 +1187,6 @@ WHERE id = ANY(" (list->sql-array dependents) ");"))))
 
         ;; Recurse.
         (loop (append-map db-get-build-dependents dependents))))))
-
-(define (db-update-resumable-builds!)
-  "Update the build status of the failed-dependency builds which all
-dependencies are successful to scheduled."
-  (with-db-connection db
-    (exec-query/bind db "
-UPDATE Builds SET status = " (build-status scheduled)
-" FROM (SELECT Builds.id, count(dep.id) as deps FROM Builds
-LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
-LEFT JOIN Builds AS dep ON bd.target = dep.id AND dep.status != 0
-WHERE Builds.status = " (build-status failed-dependency)
-" GROUP BY Builds.id HAVING count(dep.id) = 0) AS deps
- WHERE deps.id = Builds.id")))
-
-(define (db-update-failed-builds!)
-  "Update the build status of the scheduled builds with failed dependencies to
-failed-dependency."
-  (define now
-    (time-second (current-time time-utc)))
-
-  (with-db-connection db
-    (exec-query/bind db "
-UPDATE Builds SET status = " (build-status failed-dependency)
-", starttime = " now ", stoptime = " now
-" FROM (SELECT Builds.id, count(dep.id) as deps FROM Builds
-LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
-INNER JOIN Builds AS dep ON bd.target = dep.id AND dep.status > 0
-WHERE Builds.status = " (build-status scheduled)
-" GROUP BY Builds.id) AS deps WHERE deps.id = Builds.id")))
 
 (define (db-register-builds builds specification)
   (define (previous-build outputs)
