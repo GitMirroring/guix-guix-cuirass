@@ -315,7 +315,16 @@ Failing dependency ~s.\n"
        (lambda ()
          (and (= (build-current-status (db-get-build drv))
                  (build-status failed-dependency))
-              (not (stat (build-log-file drv) #f))))
+              (not (stat (build-log-file drv) #f))
+
+              ;; A new 'Builds' rows should have been created for DEPENDENCY
+              ;; when it failed.
+              (let ((dependency (db-get-build dependency)))
+                (and dependency
+                     (equal? (list (build-id dependency))
+                             (pk 'deps-of drv
+                                 (db-get-build-dependencies
+                                  (build-id (db-get-build drv)))))))))
        #:times 10
        #:delay 1)))
 

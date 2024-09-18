@@ -41,6 +41,7 @@
   #:use-module (guix ui)
   #:use-module ((guix utils) #:select (cache-directory))
   #:use-module ((guix build utils) #:select (mkdir-p
+                                             strip-store-file-name
                                              call-with-temporary-output-file))
   #:autoload   (guix build download) (url-fetch)
   #:autoload   (gcrypt pk-crypto) (read-file-sexp)
@@ -456,6 +457,38 @@ removes those that have not been seen since more than TIMEOUT seconds."
 all network interfaces."
   (string-append "tcp://*:" (number->string backend-port)))
 
+(define (insert-build-for-dependency parent dependency)
+  "Insert DEPENDENCY, a derivation, in the database, where DEPENDENCY
+currently lacks a 'Builds' entry and is a dependency of PARENT, a derivation
+with a corresponding 'Builds' entry."
+  (let* ((drv (read-derivation-from-file dependency))
+         (outputs (map (match-lambda
+                         ((name . item)
+                          (output (name name)
+                                  (item (derivation-output-path item))
+                                  (derivation (derivation-file-name drv)))))
+                       (derivation-outputs drv)))
+         (dependency (build
+                      (derivation dependency)
+                      (nix-name (strip-store-file-name
+                                 (derivation->output-path drv)))
+                      (outputs outputs)
+                      (system (derivation-system drv))
+                      (job-name (string-append (build-job-name parent)
+                                               "." nix-name))
+                      (evaluation-id (build-evaluation-id parent))
+                      (specification-name (build-specification-name parent))
+                      (status (build-status failed))
+                      (creation-time (current-time))
+                      (completion-time creation-time)
+                      (log (log-path (%cache-directory) derivation))))
+         (id (db-add-build dependency)))
+    (when id
+      (db-add-build-dependencies (build-derivation parent)
+                                 (list (build-derivation dependency)))
+      (log-info "registered build ~a for ghost dependency '~a'"
+                id (build-derivation dependency)))))
+
 (define (serve-build-requests backend-port fetch-worker worker-directory)
   "Open a zmq socket on BACKEND-PORT and listen for messages coming from
 'cuirass remote-worker' processes, and reply to 'worker-request-work'
@@ -509,7 +542,15 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                                        ('dependency dependency) _ ...)
              (log-info "build failed: dependency '~a' of '~a'"
                        dependency drv)
-             (db-update-build-status! drv (build-status failed-dependency)))
+             (db-update-build-status! drv (build-status failed-dependency))
+             (let ((parent (db-get-build drv)))
+               (when parent
+                 ;; DEPENDENCY presumably lacks a corresponding 'Builds' row
+                 ;; in the database so far (it's a dependency of DRV, which is
+                 ;; itself registered in the 'Builds' table).  Add it to the
+                 ;; database so users can see which dependency failed and what
+                 ;; its build log is.
+                 (insert-build-for-dependency parent dependency))))
             (('worker-ready worker properties ...)
              (update-worker worker properties))
             (`(worker-request-info)
