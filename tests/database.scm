@@ -968,7 +968,8 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
                      (db-update-build-status! drv (build-status submitted)))
                    (cons drv lst)))))))
 
-  (test-assert "dependencies trigger"
+  (test-equal "dependents marked as 'failed-dependency'"
+    (make-list 3 (build-status failed-dependency))
     (with-fibers
       (let ((drv-1 "/build-dep-1.drv")
             (drv-2 "/build-dep-2.drv")
@@ -977,8 +978,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
             (drv-5 "/build-dep-5.drv")
             (drv-6 "/build-dep-6.drv")
             (drv-7 "/build-dep-7.drv")
-            (status (lambda (drv)
-                      (build-current-status (db-get-build drv)))))
+            (status (compose build-current-status db-get-build)))
         (for-each (compose db-add-build make-dummy-build)
                   (list drv-1 drv-2 drv-3 drv-4
                         drv-5 drv-6 drv-7))
@@ -995,12 +995,43 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
         (db-update-build-status! drv-1 (build-status failed))
         (db-update-build-status! drv-2 (build-status succeeded))
         (db-update-build-status! drv-5 (build-status canceled))
-        (let loop ()
-          (unless (eq? (db-update-failed-builds!) 0)
-            (loop)))
-        (and (eq? (status drv-4) (build-status failed-dependency))
-             (eq? (status drv-6) (build-status failed-dependency))
-             (eq? (status drv-7) (build-status failed-dependency))))))
+
+        (map status (list drv-4 drv-6 drv-7)))))
+
+  (test-equal "status of dependent builds"
+    `((initial ,(build-status failed-dependency)
+               ,(build-status failed-dependency)
+               ,(build-status failed-dependency))
+      (final ,(build-status scheduled)
+             ,(build-status failed-dependency)
+             ,(build-status scheduled)))
+    (with-fibers
+      (let ((drv '("/primary-drv-1.drv" "/dep-1.drv"
+                   "/primary-drv-2.drv" "/dep-2.drv"
+                   "/primary-drv-3.drv"))
+            (status (compose build-current-status db-get-build)))
+        (for-each (compose db-add-build make-dummy-build) drv)
+        (db-add-build-dependencies "/primary-drv-1.drv"
+                                   '("/dep-1.drv"))
+        (db-add-build-dependencies "/primary-drv-2.drv"
+                                   '("/dep-1.drv" "/dep-2.drv"))
+        (db-add-build-dependencies "/primary-drv-3.drv"
+                                   '("/dep-1.drv"))
+
+        ;; This should mark their dependents as "failed-dependency".
+        (db-update-build-status! "/dep-1.drv" (build-status failed))
+        (db-update-build-status! "/dep-2.drv" (build-status failed))
+
+        (let ((initial (map status '("/primary-drv-1.drv"
+                                     "/primary-drv-2.drv"
+                                     "/primary-drv-3.drv"))))
+          ;; This should reschedule its dependents, but only those that have
+          ;; no other failed dependency.
+          (db-update-build-status! "/dep-1.drv" (build-status succeeded))
+          `((initial ,@initial)
+            (final ,@(map status '("/primary-drv-1.drv"
+                                   "/primary-drv-2.drv"
+                                   "/primary-drv-3.drv"))))))))
 
   (test-equal "db-get-first-build-failure"
     '("/thing.drv2"                               ;last success

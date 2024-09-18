@@ -333,6 +333,16 @@ parameters matches the number of arguments to bind."
                       (delete-duplicates args))))
     (exec-query db query (map normalize params))))
 
+(define (list->sql-array lst)
+  "Return the SQL array representation of LST, a list of integers or strings."
+  (string-append "{ " (string-join
+                       (map (match-lambda
+                              ((? number? n) (number->string n))
+                              (str str))
+                            lst)
+                       ",")
+                 " }"))
+
 (define %create-database?
   (make-parameter #f))
 
@@ -1125,6 +1135,61 @@ WHERE dep.source = " build))
 
 (define build-dependencies/id (compose db-get-build-dependencies build-id))
 
+(define (db-reschedule-dependent-builds build)
+  "Reschedule builds that depend on BUILD that only have succeeding
+dependencies.
+
+Note: This is an expensive query but is usually rarely needed."
+  (let ((rescheduled (with-db-connection db
+                       (exec-query/bind db "
+UPDATE Builds SET status = " (build-status scheduled) "
+FROM
+  -- Select the dependents of this build with exactly one failing
+  -- dependency.
+  (SELECT dependents.id
+   FROM
+     -- Get all the dependents of this build.
+     (SELECT Builds.id, Builds.derivation FROM Builds
+      LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
+      WHERE bd.target = " (build-id build) " GROUP BY Builds.id)
+   AS dependents
+   LEFT JOIN BuildDependencies AS bd ON bd.source = dependents.id
+   LEFT JOIN Builds AS dependencies
+          ON dependencies.id = bd.target AND dependencies.status != 0
+   GROUP BY dependents.id HAVING count(dependencies.id) = 0)
+AS relevantdependents
+WHERE Builds.id = relevantdependents.id;"))))
+    (log-info "rescheduled ~a dependent builds of build ~a (~a)"
+              rescheduled (build-id build) (build-derivation build))
+    rescheduled))
+
+(define (db-get-build-dependents id)
+  "Return the list of IDs of builds that depend on ID."
+  (with-db-connection db
+    (match (exec-query/bind db "
+SELECT source FROM BuildDependencies
+WHERE target = " id ";")
+      (((id) ...)
+       (map string->number id)))))
+
+(define (db-mark-dependent-builds-as-failed build)
+  "Change the status of builds that depend on ID to \"failed-dependency\",
+recursively."
+  ;; Since this is recursive, this cannot be done as a single query.
+  (let loop ((dependents (db-get-build-dependents (build-id build))))
+    (let ((marked (with-db-connection db
+                    (exec-query/bind db "
+UPDATE Builds
+SET status = " (build-status failed-dependency) ",
+    stoptime = (extract(epoch from now()))::int
+WHERE id = ANY(" (list->sql-array dependents) ");"))))
+      (unless (zero? marked)
+        (log-info "marked ~a dependent builds of build ~a (~a) as failed"
+                  marked (build-id build) (build-derivation build))
+
+        ;; Recurse.
+        (loop (append-map db-get-build-dependents dependents))))))
+
 (define (db-update-resumable-builds!)
   "Update the build status of the failed-dependency builds which all
 dependencies are successful to scheduled."
@@ -1246,7 +1311,8 @@ log file for DRV."
         ;; times in a row, for instance.  The 'last_status' field is updated
         ;; with the status of the last completed build with the same
         ;; 'job_name' and 'specification'.
-        (let* ((last-status (db-get-last-status drv))
+        (let* ((build (db-get-build drv))
+               (last-status (db-get-last-status drv))
                (weather (build-status->weather status last-status))
                (rows
                 (exec-query/bind db "
@@ -1256,9 +1322,20 @@ UPDATE Builds SET stoptime =" now
 ", weather = " weather
 "WHERE derivation =" drv
 " AND status != " status ";")))
+
           (when (positive? rows)
-            (let* ((build (db-get-build drv))
-                   (spec (build-specification-name build))
+            (when (= status (build-status failed))
+              ;; Update the status of dependent builds.
+              (db-mark-dependent-builds-as-failed build))
+
+            (when (and (= status (build-status succeeded))
+                       (= (build-current-status build) (build-status failed)))
+              ;; Transitioning from "failed" to "succeeded", for instance
+              ;; because the build was restarted, so reschedule every build that
+              ;; depends on this one.
+              (db-reschedule-dependent-builds build))
+
+            (let* ((spec (build-specification-name build))
                    (specification (db-get-specification spec))
                    (notifications
                     (specification-notifications specification)))
