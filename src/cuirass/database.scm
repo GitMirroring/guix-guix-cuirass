@@ -833,8 +833,9 @@ INSERT INTO Outputs (derivation, name, path) VALUES ("
 ON CONFLICT ON CONSTRAINT outputs_pkey DO NOTHING;")))
 
 (define (db-add-build build)
-  "Store BUILD in database the database only if one of its outputs is new.
-Return #f otherwise.  BUILD outputs are stored in the OUTPUTS table."
+  "Store BUILD in database the database only if one of its outputs is new, and
+return its ID; return #f otherwise.  BUILD outputs are stored in the OUTPUTS
+table."
   (match (with-db-connection db
            (exec-query/bind db "
 INSERT INTO Builds (derivation, evaluation, job_name, system, nix_name, log,
@@ -853,10 +854,11 @@ VALUES ("
                             (build-creation-time build) ", "
                             (build-start-time build) ", "
                             (build-completion-time build) ")
-ON CONFLICT ON CONSTRAINT builds_derivation_key DO NOTHING;"))
-    (0                             ;a build for this derivation already exists
+ON CONFLICT ON CONSTRAINT builds_derivation_key DO NOTHING
+RETURNING id;"))
+    (()                            ;a build for this derivation already exists
      #f)
-    ((? integer? id)
+    ((((= string->number id)))
      (for-each db-add-output (build-outputs build))
      id)))
 
