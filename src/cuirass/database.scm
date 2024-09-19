@@ -731,6 +731,13 @@ RETURNING id;"))
   (failed-other      3)
   (canceled          4))
 
+(define (build-failure? status)
+  "Return true if STATUS denotes a failure of some kind."
+  (memv status (list (build-status failed)
+                     (build-status failed-dependency)
+                     (build-status failed-other)
+                     (build-status canceled))))
+
 (define-enumeration build-weather
   (unknown          -1)
   (new-success       0)
@@ -1295,7 +1302,7 @@ UPDATE Builds SET stoptime =" now
 " AND status != " status ";")))
 
           (when (positive? rows)
-            (when (= status (build-status failed))
+            (when (build-failure? status)
               ;; Update the status of dependent builds.
               (db-mark-dependent-builds-as-failed build))
 
