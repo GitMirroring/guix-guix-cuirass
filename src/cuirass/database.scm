@@ -2276,9 +2276,13 @@ Builds.starttime DESC, Builds.id DESC;"))
                (cons (db-get-build (string->number id)) builds)))))))
 
 (define %build-submission-timeout
-  ;; Maximum number of second a build can be in "submitted" state before being
-  ;; switched back to "scheduled".
-  (* 30 60))
+  ;; Maximum number of seconds a build can be in "submitted" state before
+  ;; being switched back to "scheduled".
+  ;;
+  ;; Note: This should not be too low since a build can remain "submitted"
+  ;; while the chosen worker builds its dependencies, in particular
+  ;; dependencies that do not have an entry in the 'Builds' table.
+  (* 2 60 60))
 
 (define (db-reschedule-stale-builds)
   "Reschedule builds that have been in \"submitted\" state for too long."

@@ -382,7 +382,7 @@ requested received on its channel."
    (lambda ()
      (let loop ()
        (db-reschedule-stale-builds)
-       (sleep 600)
+       (sleep (* 15 60))
        (loop)))))
 
 
