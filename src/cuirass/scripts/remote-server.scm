@@ -484,10 +484,12 @@ with a corresponding 'Builds' entry."
                       (log (log-path (%cache-directory) derivation))))
          (id (db-add-build dependency)))
     (when id
-      (db-add-build-dependencies (build-derivation parent)
-                                 (list (build-derivation dependency)))
       (log-info "registered build ~a for ghost dependency '~a'"
-                id (build-derivation dependency)))))
+                id (build-derivation dependency)))
+
+    ;; Add dependency edges unconditionally (it's idempotent).
+    (db-add-build-dependencies (build-derivation parent)
+                               (list (build-derivation dependency)))))
 
 (define (serve-build-requests backend-port fetch-worker worker-directory)
   "Open a zmq socket on BACKEND-PORT and listen for messages coming from
