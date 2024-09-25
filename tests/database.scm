@@ -101,7 +101,8 @@
                             (list
                              (output (name "foo")
                                      (derivation drv)
-                                     (item (format #f "~a.output" drv))))))
+                                     (item (format #f "~a.output" drv)))))
+                           (dependencies '()))
   (build (derivation drv)
          (evaluation-id eval-id)
          (specification-name jobset)
@@ -110,6 +111,7 @@
          (nix-name "foo")
          (log "log")
          (outputs outputs)
+         (dependencies dependencies)
          (priority priority)
          (creation-time timestamp)))
 
@@ -1090,6 +1092,27 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
        ;; the build to switch from "canceled" to "submitted".
        (db-register-builds
         (list (make-dummy-build drv 4 #:job-name "test-cancellation"))
+        (db-get-specification "guix"))
+
+       (build-current-status (db-get-build drv)))))
+
+  (test-equal "db-register-builds, failed dependencies"
+    (build-status failed-dependency)
+    (with-fibers
+     (let ((dep "/test-failed-dep-of-new-build.drv")
+           (drv "/test-new-build-with-failed-dep.drv"))
+       (db-register-builds
+        (list (make-dummy-build dep 2 #:job-name "test-failed-dep"))
+        (db-get-specification "guix"))
+
+       (db-update-build-status! dep (build-status failed))
+
+       ;; Register a new build that depends on DEP.  That new build should be
+       ;; marked as 'failed-dependency', not as 'scheduled'.
+       (db-register-builds
+        (list (make-dummy-build drv 4
+                                #:job-name "test-register-failed-deps"
+                                #:dependencies (list dep)))
         (db-get-specification "guix"))
 
        (build-current-status (db-get-build drv)))))

@@ -1112,7 +1112,11 @@ INSERT INTO BuildDependencies
 (SELECT Builds.id, deps.id FROM Builds,
 (SELECT id FROM Builds WHERE derivation = ANY(" target ")) deps
 WHERE Builds.derivation = " source-derivation ")
-ON CONFLICT ON CONSTRAINT builddependencies_pkey DO NOTHING;")))
+ON CONFLICT ON CONSTRAINT builddependencies_pkey DO NOTHING;"))
+
+  ;; If SOURCE-DERIVATION has one or more failed dependencies, change its
+  ;; status accordingly.
+  (db-mark-as-failed-if-dependencies-failed source-derivation))
 
 (define (db-get-build-dependencies build)
   "Return the list of the given BUILD dependencies."
@@ -1196,6 +1200,21 @@ WHERE id = ANY(" (list->sql-array dependents) ");"))))
 
         ;; Recurse.
         (loop (append-map db-get-build-dependents dependents))))))
+
+(define (db-mark-as-failed-if-dependencies-failed drv)
+  "Mark the build of DRV as 'failed-dependency' if it has one or more failed
+dependencies."
+  (with-db-connection db
+    (unless (zero? (exec-query/bind db "
+UPDATE Builds SET status = " (build-status failed-dependency) "
+FROM
+  (SELECT count(Builds.id) AS total FROM Builds
+   LEFT JOIN BuildDependencies AS bd ON bd.target = Builds.id
+   LEFT JOIN Builds AS source ON source.derivation = " drv "
+   WHERE bd.source = source.id AND Builds.status > 0)
+AS faileddependencies
+WHERE Builds.derivation = " drv " AND faileddependencies.total > 0;"))
+      (log-info "marked build of ~a as 'failed-dependency'" drv))))
 
 (define (db-register-builds builds specification)
   (define (previous-build outputs)
