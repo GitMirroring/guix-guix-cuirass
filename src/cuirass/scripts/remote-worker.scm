@@ -341,7 +341,11 @@ still be substituted."
             (if (and (null? build)
                      (derivation-built? store (read-derivation-from-file drv)))
                 (begin
+                  ;; DRV has been built before.  Send a 'started' message so
+                  ;; 'remote-server' creates a 'Builds' entry with the right
+                  ;; log file, and send 'succeeded' immediately after.
                   (log-info "~a: ~a was already built" (worker-name worker) drv)
+                  (reply (build-started-message drv (worker-name worker)))
                   (reply
                    (build-succeeded-message drv
                                             (worker-publish-url worker))))

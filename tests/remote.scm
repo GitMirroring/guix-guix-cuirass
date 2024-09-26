@@ -18,10 +18,15 @@
 
 (use-modules ((cuirass database)
               #:renamer (lambda (symbol)
-                          ;; Avoid collision with #$output.
-                          (if (eq? symbol 'output)
-                              'make-output
-                              symbol)))
+                          (cond ((eq? symbol 'output)
+                                 ;; Avoid collision with #$output.
+                                 'make-output)
+                                ((eq? symbol 'build-log)
+                                 ;; Avoid collision with the procedure defined
+                                 ;; below.
+                                 'real-build-log)
+                                (else
+                                 symbol))))
              (cuirass specification)
              ((cuirass remote) #:select (worker-systems))
              (gnu packages base)
@@ -115,17 +120,17 @@
   (delay (dummy-drv 10)))
 
 (define* (make-build #:key
+                     (evaluation-id 1)
                      drv
                      output
                      (status (build-status scheduled))
                      (timeout 0))
   (build (derivation drv)
-         (evaluation-id 1)
+         (evaluation-id evaluation-id)
          (specification-name "guix")
          (job-name "fake-job")
          (system "x86_64-linux")
          (nix-name "fake-1.0")
-         (log "unused so far")
          (status status)
          (outputs (list (make-output (item output)
                                      (derivation drv))))
@@ -327,6 +332,42 @@ Failing dependency ~s.\n"
                                   (build-id (db-get-build drv)))))))))
        #:times 10
        #:delay 1)))
+
+  (test-equal "build log for already-built derivations"
+    (build-log-file (force drv))
+    (begin
+      ;; Here we simulate situations such as the removal of a 'Builds' row due
+      ;; to the removal of its corresponding jobset, followed by the creation
+      ;; of a new 'Builds' row for the same derivation.  This is what happens
+      ;; with temporary jobsets created for GitLab merge requests once they
+      ;; get merged, for instance.  In those cases, a build log for the
+      ;; derivation exists and we want the new 'Builds' row to refer to it.
+
+      ;; Remove the evaluation and its build of DRV, and then...
+      (db-remove-old-evaluations 0)
+
+      ;; ... create a new evaluation with a new build of DRV.
+      (let ((checkouts
+             (list (checkout->channel-instance "dir2"
+                                               #:name 'guix
+                                               #:url "url2"
+                                               #:commit "fakesha1x2"))))
+        (db-add-evaluation "guix" checkouts
+                           #:timestamp 1501399999)
+        (db-add-build (make-build #:drv (force drv) #:output "fake-1"
+                                  #:evaluation-id 2)))
+
+      (retry
+       (lambda ()
+         (let ((build (db-get-build (force drv))))
+           (and (eq? (build-current-status build)
+                     (build-status succeeded))
+                ;; Despite 'remote-worker' noticing that DRV was already
+                ;; built, its database entry must link to the log file.
+                (real-build-log build))))
+       #:times 10
+       #:delay 1)))
+
 
   (test-assert "worker restart"
     (begin
