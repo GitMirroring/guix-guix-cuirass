@@ -1322,7 +1322,7 @@ UPDATE Builds SET stoptime =" now
               (db-mark-failed-dependency-builds))
 
             (when (and (= status (build-status succeeded))
-                       (= (build-current-status build) (build-status failed)))
+                       (build-failure? (build-current-status build)))
               ;; Transitioning from "failed" to "succeeded", for instance
               ;; because the build was restarted, so reschedule every build that
               ;; depends on this one.
