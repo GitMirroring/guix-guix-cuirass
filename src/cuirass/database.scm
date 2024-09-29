@@ -1174,33 +1174,6 @@ WHERE Builds.id = relevantdependents.id;"))))
               rescheduled (build-id build) (build-derivation build))
     rescheduled))
 
-(define (db-get-build-dependents id)
-  "Return the list of IDs of builds that depend on ID."
-  (with-db-connection db
-    (match (exec-query/bind db "
-SELECT source FROM BuildDependencies
-WHERE target = " id ";")
-      (((id) ...)
-       (map string->number id)))))
-
-(define (db-mark-dependent-builds-as-failed build)
-  "Change the status of builds that depend on ID to \"failed-dependency\",
-recursively."
-  ;; Since this is recursive, this cannot be done as a single query.
-  (let loop ((dependents (db-get-build-dependents (build-id build))))
-    (let ((marked (with-db-connection db
-                    (exec-query/bind db "
-UPDATE Builds
-SET status = " (build-status failed-dependency) ",
-    stoptime = (extract(epoch from now()))::int
-WHERE id = ANY(" (list->sql-array dependents) ");"))))
-      (unless (zero? marked)
-        (log-info "marked ~a dependent builds of build ~a (~a) as failed"
-                  marked (build-id build) (build-derivation build))
-
-        ;; Recurse.
-        (loop (append-map db-get-build-dependents dependents))))))
-
 (define (db-mark-as-failed-if-dependencies-failed drv)
   "Mark the build of DRV as 'failed-dependency' if it has one or more failed
 dependencies."
@@ -1215,6 +1188,29 @@ FROM
 AS faileddependencies
 WHERE Builds.derivation = " drv " AND faileddependencies.total > 0;"))
       (log-info "marked build of ~a as 'failed-dependency'" drv))))
+
+(define (db-mark-failed-dependency-builds)
+  "Update the build status of the scheduled builds with failed dependencies to
+'failed-dependency'."
+  ;; Note: This procedure does not take a build ID as its arguments and
+  ;; instead operates on all scheduled builds.  The naive approach of marking
+  ;; dependents of a single build, walking the dependency graph until all
+  ;; dependents have been marked, doesn't scale well because it potentially
+  ;; requires a large number of SQL queries.
+  (with-db-connection db
+    (let ((marked (exec-query/bind db "
+UPDATE Builds
+   SET status = " (build-status failed-dependency) ",
+       starttime = extract(epoch from now())::int,
+       stoptime = extract(epoch from now())::int
+FROM (SELECT Builds.id, count(dep.id) as deps FROM Builds
+LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
+INNER JOIN Builds AS dep ON bd.target = dep.id AND dep.status > 0
+WHERE Builds.status = " (build-status scheduled)
+" GROUP BY Builds.id) AS deps WHERE deps.id = Builds.id")))
+      (unless (zero? marked)
+        (log-info "marked ~a builds as 'failed-dependency'"
+                  marked)))))
 
 (define (db-register-builds builds specification)
   (define (previous-build outputs)
@@ -1323,7 +1319,7 @@ UPDATE Builds SET stoptime =" now
           (when (positive? rows)
             (when (build-failure? status)
               ;; Update the status of dependent builds.
-              (db-mark-dependent-builds-as-failed build))
+              (db-mark-failed-dependency-builds))
 
             (when (and (= status (build-status succeeded))
                        (= (build-current-status build) (build-status failed)))
