@@ -2315,7 +2315,7 @@ WHERE status = " (build-status submitted) " AND
 (extract(epoch from now())::int - starttime) > " %build-submission-timeout
 ";")))
       (unless (zero? rescheduled)
-        (log-info "rescheduled ~a builds that were submitted more than ~as ago"
+        (log-info "rescheduled ~a builds submitted more than ~as ago"
                   rescheduled %build-submission-timeout)))))
 
 (define (db-remove-workers names)
