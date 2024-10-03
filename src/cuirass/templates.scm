@@ -378,7 +378,7 @@ system whose names start with " (code "guile-") ":" (br)
                      (td
                       (@ (class "column-name"))
                       (a (@ (href "/jobset/"
-                                  ,(symbol->string (specification-name spec))))
+                                  ,(uri-encode (symbol->string (specification-name spec)))))
                          ,(symbol->string (specification-name spec))))
                      (td
                       (@ (class "column-build"))
