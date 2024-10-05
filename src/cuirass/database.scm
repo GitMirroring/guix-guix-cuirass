@@ -2130,43 +2130,48 @@ AND (Builds.system = :system OR :system IS NULL);")
         ((max) (and max
                     (list (string->number max))))))))
 
-(define (db-get-builds-min eval status)
-  "Return the min build (stoptime, rowid) pair for the given evaluation EVAL
-and STATUS."
-  (with-db-connection db
-    (match (expect-one-row
-            (exec-query/bind db "SELECT stoptime, id FROM Builds
-WHERE evaluation = " eval " AND
-((" status " = 'pending' AND Builds.status < 0) OR
- (" status " = 'succeeded' AND Builds.status = 0) OR
- (" status " = 'failed' AND Builds.status > 0) OR
- (" status " = 'newly-failed' AND Builds.status = " (build-status failed) "
-  AND Builds.weather = " (build-weather new-failure) ") OR
-  " status "::text IS NULL)
-ORDER BY stoptime ASC, id ASC
-LIMIT 1"))
-      ((stoptime id) (list (string->number stoptime)
-                           (string->number id)))
-      (else #f))))
-
-(define (db-get-builds-max eval status)
+(define (db-get-builds-boundary eval status kind)
   "Return the max build (stoptime, rowid) pair for the given evaluation EVAL
-and STATUS."
+and STATUS, a string such as \"pending\"."
+  (define (query . selector)
+    ;; Return the query for SELECTOR as a string.  This is more efficient than
+    ;; making STATUS a query parameter and adding conditionals on its value in
+    ;; 'WHERE'.
+    (let ((order (match kind
+                   ('min "ASC")
+                   ('max "DESC"))))
+      (string-append "SELECT stoptime, id FROM Builds WHERE evaluation = $1"
+                     " AND "
+                     (string-concatenate
+                      (map (match-lambda
+                             ((? string? str) str)
+                             ((? number? n) (number->string n)))
+                           selector))
+                     " ORDER BY stoptime " order
+                     ", id " order " LIMIT 1;")))
+
   (with-db-connection db
     (match (expect-one-row
-            (exec-query/bind db "SELECT stoptime, id FROM Builds
-WHERE evaluation = " eval " AND
-((" status " = 'pending' AND Builds.status < 0) OR
- (" status " = 'succeeded' AND Builds.status = 0) OR
- (" status " = 'failed' AND Builds.status > 0) OR
- (" status " = 'newly-failed' AND Builds.status = " (build-status failed) "
-  AND Builds.weather = " (build-weather new-failure) ") OR
-  " status "::text IS NULL)
-ORDER BY stoptime DESC, id DESC
-LIMIT 1"))
+            (exec-query db
+                        (match status
+                          ("pending" (query "status < 0"))
+                          ("succeeded" (query "status = 0"))
+                          ("failed" (query "status > 0"))
+                          ("newly-failed"
+                           (query "status = " (build-status failed)
+                                  " AND weather = "
+                                  (build-weather new-failure)))
+                          (_ (query "TRUE")))
+                        (list (number->string eval))))
       ((stoptime id) (list (string->number stoptime)
                            (string->number id)))
-      (else #f))))
+      (_ #f))))
+
+(define db-get-builds-min
+  (cut db-get-builds-boundary <> <> 'min))
+
+(define db-get-builds-max
+  (cut db-get-builds-boundary <> <> 'max))
 
 (define (db-get-evaluation-specification eval)
   "Return specification of evaluation with id EVAL."
