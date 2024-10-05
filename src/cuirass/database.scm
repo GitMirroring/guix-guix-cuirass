@@ -1185,7 +1185,10 @@ dependencies."
     (with-timing-check (format #f "checking for failed dependencies of '~a'"
                                drv)
       (unless (zero? (exec-query/bind db "
-UPDATE Builds SET status = " (build-status failed-dependency) "
+UPDATE Builds
+   SET status = " (build-status failed-dependency) ",
+       starttime = extract(epoch from now())::int,
+       stoptime = extract(epoch from now())::int
 FROM
   (SELECT count(Builds.id) AS total FROM Builds
    LEFT JOIN BuildDependencies AS bd ON bd.target = Builds.id
