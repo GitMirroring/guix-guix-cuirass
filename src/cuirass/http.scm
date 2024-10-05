@@ -1005,7 +1005,7 @@ return DEFAULT."
                  . ,(string-append "/build/" (number->string id)
                                    "/details"))))))
            (respond-not-found (uri->string (request-uri request))))))
-    (('GET "build" (= string->number (? integer? id)) "restart")
+    (('POST "build" (= string->number (? integer? id)) "restart")
      (match (db-get-build id)
        (#f
         (respond-not-found (uri->string (request-uri request))))

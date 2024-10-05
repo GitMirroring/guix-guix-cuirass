@@ -771,9 +771,12 @@ the existing SPEC otherwise."
                  "Action")
               (ul (@ (class "dropdown-menu")
                      (role "menu"))
-                  (li (@ (role "menuitem"))
-                      (a (@ (class "dropdown-item")
-                            (href "/build/" ,(build-id build) "/restart"))
+                  (form (@ (role "menuitem")
+                           (action "/build/" ,(build-id build) "/restart")
+                           (method "POST"))
+                        (button
+                         (@ (type "submit")
+                            (class "dropdown-item"))
                          " Restart")))))
     (table
      (@ (class "table table-sm table-hover"))

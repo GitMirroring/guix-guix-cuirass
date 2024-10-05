@@ -289,7 +289,7 @@
 
      ;; This is a successful build so /build/1/restart redirects to /admin
      ;; without doing anything.
-     (let ((response (http-get (test-cuirass-uri "/build/1/restart"))))
+     (let ((response (http-post (test-cuirass-uri "/build/1/restart"))))
        (list (response-code response)
              (uri-path (response-location response))
              (build-current-status (db-get-build 1)))))
@@ -299,7 +299,7 @@
 
      ;; This is a short and failed build so /build/3/restart actually
      ;; reschedules it.
-     (let ((response (http-get (test-cuirass-uri "/build/3/restart"))))
+     (let ((response (http-post (test-cuirass-uri "/build/3/restart"))))
        (list (response-code response)
              (uri-path (response-location response))
              (build-current-status (db-get-build 3)))))
