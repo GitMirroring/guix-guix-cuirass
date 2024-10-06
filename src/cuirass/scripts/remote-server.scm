@@ -18,7 +18,9 @@
 ;;; along with GNU Guix.  If not, see <http://www.gnu.org/licenses/>.
 
 (define-module (cuirass scripts remote-server)
-  #:autoload   (cuirass base) (read-parameters set-build-successful!)
+  #:autoload   (cuirass base) (read-parameters
+                               set-build-successful!
+                               spawn-build-maintainer)
   #:use-module (cuirass config)
   #:use-module (cuirass database)
   #:use-module (cuirass logging)
@@ -350,20 +352,6 @@ requested received on its channel."
 
 
 ;;;
-;;; Periodic updates.
-;;;
-
-(define (spawn-periodic-updates-fiber)
-  "Start a fiber running periodic update queries."
-  (spawn-fiber
-   (lambda ()
-     (let loop ()
-       (db-reschedule-stale-builds)
-       (sleep (* 15 60))
-       (loop)))))
-
-
-;;;
 ;;; Keeping track of active workers.
 ;;;
 
@@ -477,7 +465,8 @@ with a corresponding 'Builds' entry."
        (db-add-build-dependencies (build-derivation parent)
                                   (list (build-derivation dependency)))))))
 
-(define (serve-build-requests backend-port fetch-worker worker-directory)
+(define* (serve-build-requests backend-port fetch-worker worker-directory
+                               #:key build-maintainer)
   "Open a zmq socket on BACKEND-PORT and listen for messages coming from
 'cuirass remote-worker' processes, and reply to 'worker-request-work'
 messages: this is a \"work stealing\" strategy.
@@ -525,12 +514,14 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
             (`(build-failed (drv ,drv) ,_ ,...)
              (log-debug "fetching required for ~a (fail)" drv)
              (put-message fetch-worker command)
+             (put-message build-maintainer #t) ;mark 'failed-dependency' builds
              #t)
             (('build-dependency-failed ('drv drv) ('url url)
                                        ('dependency dependency) _ ...)
              (log-info "build failed: dependency '~a' of '~a'"
                        dependency drv)
              (db-update-build-status! drv (build-status failed-dependency))
+             (put-message build-maintainer #t) ;mark 'failed-dependency' builds
              (let ((parent (db-get-build drv)))
                (when parent
                  ;; DEPENDENCY presumably lacks a corresponding 'Builds' row
@@ -796,7 +787,6 @@ exiting."
            (with-database
              (receive-logs log-port (%cache-directory))
              (spawn-notification-fiber)
-             (spawn-periodic-updates-fiber)
              (spawn-build-log-cleaner (assoc-ref opts 'build-log-expiry))
 
              (let ((fetch-worker (spawn-fetch-worker))
@@ -805,7 +795,9 @@ exiting."
                  (lambda ()
                    (serve-build-requests backend-port
                                          fetch-worker
-                                         worker-directory))
+                                         worker-directory
+                                         #:build-maintainer
+                                         (spawn-build-maintainer)))
                  (lambda (key errno message . _)
                    (log-error (G_ "ZeroMQ error in build server: ~a")
                               message)

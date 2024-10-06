@@ -215,6 +215,7 @@
             db-get-workers
             db-worker-current-builds
             db-reschedule-stale-builds
+            db-mark-failed-dependency-builds
             db-remove-workers
             db-clear-workers
             db-clear-build-queue
@@ -1329,9 +1330,10 @@ UPDATE Builds SET stoptime =" now
 " AND status != " status ";")))
 
           (when (positive? rows)
-            (when (build-failure? status)
-              ;; Update the status of dependent builds.
-              (db-mark-failed-dependency-builds))
+            ;; Note: 'db-mark-failed-dependency-builds' is not called from
+            ;; here because it takes too long when there are many 'Builds'
+            ;; rows.  Instead, that procedure is called periodically by the
+            ;; "build maintainer", which is good enough.
 
             (when (and (= status (build-status succeeded))
                        (build-failure? (build-current-status build)))

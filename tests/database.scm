@@ -998,6 +998,10 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
         (db-update-build-status! drv-2 (build-status succeeded))
         (db-update-build-status! drv-5 (build-status canceled))
 
+        ;; Call it twice, for direct and indirect dependencies.
+        (db-mark-failed-dependency-builds)
+        (db-mark-failed-dependency-builds)
+
         (map status (list drv-4 drv-6 drv-7)))))
 
   (test-equal "status of dependent builds"
@@ -1020,9 +1024,11 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
         (db-add-build-dependencies "/primary-drv-3.drv"
                                    '("/dep-1.drv"))
 
-        ;; This should mark their dependents as "failed-dependency".
         (db-update-build-status! "/dep-1.drv" (build-status failed))
         (db-update-build-status! "/dep-2.drv" (build-status failed))
+
+        ;; This should mark their dependents as "failed-dependency".
+        (db-mark-failed-dependency-builds)
 
         (let ((initial (map status '("/primary-drv-1.drv"
                                      "/primary-drv-2.drv"
@@ -1030,6 +1036,8 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
           ;; This should reschedule its dependents, but only those that have
           ;; no other failed dependency.
           (db-update-build-status! "/dep-1.drv" (build-status succeeded))
+          (db-mark-failed-dependency-builds)
+
           `((initial ,@initial)
             (final ,@(map status '("/primary-drv-1.drv"
                                    "/primary-drv-2.drv"

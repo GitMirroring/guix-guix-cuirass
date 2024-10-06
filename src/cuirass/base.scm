@@ -40,6 +40,7 @@
   #:autoload   (guix build syscalls) (set-thread-name)
   #:use-module (zlib)
   #:use-module (git)
+  #:use-module (ice-9 atomic)
   #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 control)
   #:use-module (ice-9 format)
@@ -73,6 +74,7 @@
             spawn-jobset-evaluator
             spawn-jobset-registry
             spawn-gc-root-cleaner
+            spawn-build-maintainer
             spawn-database-cleaner
 
             lookup-jobset
@@ -990,6 +992,50 @@ information about derivations that are still needed by queued builds."
        (sleep period)
        (loop))))
   #t)
+
+
+;;;
+;;; Database maintenance.
+;;;
+
+(define* (build-maintainer channel #:key (period (* 15 60)))
+  (lambda ()
+    (define max-queue-length
+      ;; Maximum number of queued maintenance requests.  This is necessary to
+      ;; avoid queuing too many maintenance fibers, which could be expensive.
+      3)
+
+    (define &timeout
+      (list 'timeout))
+
+    (define pool
+      (make-resource-pool '(x) 'build-maintainer))
+
+    (define queued
+      (make-atomic-box 0))
+
+    (log-info "build maintainer will run every ~as" period)
+    (let loop ()
+      (if (> (atomic-box-fetch-and-increment! queued) max-queue-length)
+          (atomic-box-fetch-and-decrement! queued)
+          (spawn-fiber
+           (lambda ()
+             ;; Since these are expensive queries, run at most one at a given
+             ;; point in time and do not block anyone writing to CHANNEL.
+             (with-resource-from-pool pool token
+               (db-reschedule-stale-builds)
+               (db-mark-failed-dependency-builds))
+             (atomic-box-fetch-and-decrement! queued))))
+      (unless (eq? (get-message* channel period &timeout) &timeout)
+        (log-info "build maintenance triggered"))
+      (loop))))
+
+(define* (spawn-build-maintainer #:key (period (* 15 60)))
+  "Start a fiber periodically running expensive database queries.  Those
+operations can be triggered by sending a message on the returned channel."
+  (let ((channel (make-channel)))
+    (spawn-fiber (build-maintainer channel #:period period))
+    channel))
 
 (define* (spawn-database-cleaner evaluation-max-age
                                  #:optional (period (* 3600 24 7)))
