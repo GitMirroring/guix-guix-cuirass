@@ -192,29 +192,6 @@ Start a remote build server.\n") (%program-name))
 
 
 ;;;
-;;; Atomic procedures.
-;;;
-
-(define (atomic-box-fetch-and-update! box proc)
-  "Atomically fetch the value stored inside BOX, pass it to the PROC procedure
-and store the result inside the BOX."
-  (let lp ((cur (atomic-box-ref box)))
-    (let* ((next (proc cur))
-           (cur* (atomic-box-compare-and-swap! box cur next)))
-      (if (eqv? cur cur*)
-          cur
-          (lp cur*)))))
-
-(define (atomic-box-fetch-and-inc! box)
-  "Atomically increment the value of the integer stored inside the given BOX."
-  (atomic-box-fetch-and-update! box 1+))
-
-(define (atomic-box-fetch-and-dec! box)
-  "Atomically decrement the value of the integer stored inside the given BOX."
-  (atomic-box-fetch-and-update! box 1-))
-
-
-;;;
 ;;; Build workers.
 ;;;
 
@@ -355,13 +332,13 @@ successful build '~a'; rescheduling"
 
       (let loop ()
         (let ((message (get-message channel)))
-          (atomic-box-fetch-and-inc! queue-size)
+          (atomic-box-fetch-and-increment! queue-size)
           (spawn-fiber
            (lambda ()
              (with-resource-from-pool pool token
                (log-debug "fetching with token #~a" token)
                (run-fetch message)
-               (atomic-box-fetch-and-dec! queue-size)))))
+               (atomic-box-fetch-and-decrement! queue-size)))))
         (loop)))))
 
 (define* (spawn-fetch-worker #:key (max-parallel-downloads 8))

@@ -21,6 +21,7 @@
 
 (define-module (cuirass utils)
   #:use-module (cuirass logging)
+  #:use-module (ice-9 atomic)
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
   #:use-module (rnrs bytevectors)
@@ -48,7 +49,10 @@
             random-string
             call-with-time
             with-timing-check
-            gather-user-privileges))
+            gather-user-privileges
+
+            atomic-box-fetch-and-increment!
+            atomic-box-fetch-and-decrement!))
 
 (define-syntax-rule (define-enumeration name (symbol value) ...)
   "Define an 'enum' type with the given SYMBOL/VALUE pairs.  NAME is defined a
@@ -275,3 +279,26 @@ seconds (60 seconds by default)."
     (lambda (key proc message args . rest)
       (leave (G_ "user '~a' not found: ~a~%")
              user (apply format #f message args)))))
+
+
+;;;
+;;; Atomic procedures.
+;;;
+
+(define (atomic-box-fetch-and-update! box proc)
+  "Atomically fetch the value stored inside BOX, pass it to the PROC procedure
+and store the result inside the BOX."
+  (let lp ((cur (atomic-box-ref box)))
+    (let* ((next (proc cur))
+           (cur* (atomic-box-compare-and-swap! box cur next)))
+      (if (eqv? cur cur*)
+          cur
+          (lp cur*)))))
+
+(define (atomic-box-fetch-and-increment! box)
+  "Atomically increment the value of the integer stored inside the given BOX."
+  (atomic-box-fetch-and-update! box 1+))
+
+(define (atomic-box-fetch-and-decrement! box)
+  "Atomically decrement the value of the integer stored inside the given BOX."
+  (atomic-box-fetch-and-update! box 1-))
