@@ -789,7 +789,8 @@ the existing SPEC otherwise."
                  ,(number->string evaluation))
               " ("
               (a (@ (href ,(string-append "/jobset/"
-                                          (build-specification-name build))))
+                                          (uri-encode
+                                           (build-specification-name build)))))
                  ,(build-specification-name build))
               ")"))
       (tr (th "Status")
@@ -1623,7 +1624,8 @@ evaluation."
 
   `((p (@ (class "lead"))
        "Evaluation #" ,(number->string id)
-       ", " (a (@ (href "/jobset/" ,spec)) ,spec) " jobset")
+       ", " (a (@ (href "/jobset/" ,(uri-encode spec))) ,spec)
+       " jobset")
     ,@(if (= timestamp 0)
           '()
           `((p ,(if (= evaltime 0)
