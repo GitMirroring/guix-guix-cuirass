@@ -998,15 +998,12 @@ information about derivations that are still needed by queued builds."
 ;;; Database maintenance.
 ;;;
 
-(define* (build-maintainer channel #:key (period (* 15 60)))
+(define* (build-maintainer channel #:key (period (* 10 60)))
   (lambda ()
     (define max-queue-length
       ;; Maximum number of queued maintenance requests.  This is necessary to
       ;; avoid queuing too many maintenance fibers, which could be expensive.
       3)
-
-    (define &timeout
-      (list 'timeout))
 
     (define pool
       (make-resource-pool '(x) 'build-maintainer))
@@ -1015,7 +1012,7 @@ information about derivations that are still needed by queued builds."
       (make-atomic-box 0))
 
     (log-info "build maintainer will run every ~as" period)
-    (let loop ()
+    (let loop ((type 'all))
       (if (> (atomic-box-fetch-and-increment! queued) max-queue-length)
           (atomic-box-fetch-and-decrement! queued)
           (spawn-fiber
@@ -1023,16 +1020,22 @@ information about derivations that are still needed by queued builds."
              ;; Since these are expensive queries, run at most one at a given
              ;; point in time and do not block anyone writing to CHANNEL.
              (with-resource-from-pool pool token
-               (db-reschedule-stale-builds)
-               (db-mark-failed-dependency-builds))
-             (atomic-box-fetch-and-decrement! queued))))
-      (unless (eq? (get-message* channel period &timeout) &timeout)
-        (log-info "build maintenance triggered"))
-      (loop))))
+               (log-info "running build maintenance (~a)" type)
+               (when (memq type '(all stale))
+                 (db-reschedule-stale-builds))
+               (when (memq type '(all resume))
+                 (db-reschedule-builds-without-failed-dependencies))
+               (when (memq type '(all failed-dependency))
+                 (db-mark-failed-dependency-builds)))
 
-(define* (spawn-build-maintainer #:key (period (* 15 60)))
+             (atomic-box-fetch-and-decrement! queued))))
+      (loop (get-message* channel period 'all)))))
+
+(define* (spawn-build-maintainer #:key (period (* 10 60)))
   "Start a fiber periodically running expensive database queries.  Those
-operations can be triggered by sending a message on the returned channel."
+operations can be triggered by sending a message on the returned channel with
+one of the following symbols denoting the specific maintenance task requested:
+'stale, 'resume, 'failed-dependency, or 'all."
   (let ((channel (make-channel)))
     (spawn-fiber (build-maintainer channel #:period period))
     channel))

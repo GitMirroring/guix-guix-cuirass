@@ -510,18 +510,20 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
             (`(build-succeeded (drv ,drv) ,_ ,...)
              (log-debug "fetching required for ~a (success)" drv)
              (put-message fetch-worker command)
+             ;; TODO: Tell BUILD-MAINTAINER to resume failed-dependency when
+             ;; DRV is known to have failed to build on a previous attempt.
              #t)
             (`(build-failed (drv ,drv) ,_ ,...)
              (log-debug "fetching required for ~a (fail)" drv)
              (put-message fetch-worker command)
-             (put-message build-maintainer #t) ;mark 'failed-dependency' builds
+             (put-message build-maintainer 'failed-dependency) ;mark 'failed-dependency' builds
              #t)
             (('build-dependency-failed ('drv drv) ('url url)
                                        ('dependency dependency) _ ...)
              (log-info "build failed: dependency '~a' of '~a'"
                        dependency drv)
              (db-update-build-status! drv (build-status failed-dependency))
-             (put-message build-maintainer #t) ;mark 'failed-dependency' builds
+             (put-message build-maintainer 'failed-dependency) ;mark 'failed-dependency' builds
              (let ((parent (db-get-build drv)))
                (when parent
                  ;; DEPENDENCY presumably lacks a corresponding 'Builds' row

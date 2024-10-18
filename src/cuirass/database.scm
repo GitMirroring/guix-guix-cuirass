@@ -215,6 +215,7 @@
             db-get-workers
             db-worker-current-builds
             db-reschedule-stale-builds
+            db-reschedule-builds-without-failed-dependencies
             db-mark-failed-dependency-builds
             db-remove-workers
             db-clear-workers
@@ -1147,38 +1148,6 @@ WHERE dep.source = " build))
 
 (define build-dependencies/id (compose db-get-build-dependencies build-id))
 
-(define (db-reschedule-dependent-builds build)
-  "Reschedule builds that depend on BUILD that only have succeeding
-dependencies.
-
-Note: This is an expensive query but is usually rarely needed."
-  (let ((rescheduled
-         (with-db-connection db
-           (with-timing-check (format #f "rescheduling dependents of build ~a"
-                                      (build-id build))
-             (exec-query/bind db "
-UPDATE Builds SET status = " (build-status scheduled) "
-FROM
-  -- Select the dependents of this build with exactly one failing
-  -- dependency.
-  (SELECT dependents.id
-   FROM
-     -- Get all the dependents of this build.
-     (SELECT Builds.id, Builds.derivation FROM Builds
-      LEFT JOIN BuildDependencies as bd ON bd.source = Builds.id
-      WHERE bd.target = " (build-id build) " GROUP BY Builds.id)
-   AS dependents
-   LEFT JOIN BuildDependencies AS bd ON bd.source = dependents.id
-   LEFT JOIN Builds AS dependencies
-          ON dependencies.id = bd.target AND dependencies.status != 0
-   GROUP BY dependents.id HAVING count(dependencies.id) = 0)
-AS relevantdependents
-WHERE Builds.id = relevantdependents.id;")
-             #:threshold 10))))
-    (log-info "rescheduled ~a dependent builds of build ~a (~a)"
-              rescheduled (build-id build) (build-derivation build))
-    rescheduled))
-
 (define (db-mark-as-failed-if-dependencies-failed drv)
   "Mark the build of DRV as 'failed-dependency' if it has one or more failed
 dependencies."
@@ -1224,6 +1193,27 @@ WHERE Builds.status = " (build-status scheduled)
       (unless (zero? marked)
         (log-info "marked ~a builds as 'failed-dependency'"
                   marked)))))
+
+(define (db-reschedule-builds-without-failed-dependencies)
+  "Update the build status of the failed-dependency builds which all
+dependencies are successful to scheduled."
+  (with-db-connection db
+    (let ((rescheduled
+           (with-timing-check "rescheduling builds without failed dependencies"
+             (exec-query/bind db "
+UPDATE Builds
+   SET status = " (build-status scheduled) "
+FROM
+   (SELECT Builds.id, count(dep.id) AS deps FROM Builds
+    LEFT JOIN BuildDependencies AS bd ON bd.source = Builds.id
+    LEFT JOIN Builds AS dep ON bd.target = dep.id AND dep.status != 0
+    WHERE Builds.status = " (build-status failed-dependency) "
+    GROUP BY Builds.id HAVING count(dep.id) = 0)
+AS deps
+WHERE deps.id = Builds.id"))))
+      (unless (zero? rescheduled)
+        (log-info "rescheduled ~a builds with zero failed dependencies~%"
+                  rescheduled)))))
 
 (define (db-register-builds builds specification)
   (define (previous-build outputs)
@@ -1332,16 +1322,10 @@ UPDATE Builds SET stoptime =" now
           (when (positive? rows)
             ;; Note: 'db-mark-failed-dependency-builds' is not called from
             ;; here because it takes too long when there are many 'Builds'
-            ;; rows.  Instead, that procedure is called periodically by the
-            ;; "build maintainer", which is good enough.
-
-            (when (and (= status (build-status succeeded))
-                       (build-failure? (build-current-status build)))
-              ;; Transitioning from "failed" to "succeeded", for instance
-              ;; because the build was restarted, so reschedule every build that
-              ;; depends on this one.
-              (db-reschedule-dependent-builds build))
-
+            ;; rows; likewise for
+            ;; 'db-reschedule-builds-without-failed-dependencies'.  Instead,
+            ;; that procedure is called periodically by the "build
+            ;; maintainer", which is good enough.
             (let* ((spec (build-specification-name build))
                    (specification (db-get-specification spec))
                    (notifications

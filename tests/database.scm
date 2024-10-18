@@ -1037,6 +1037,7 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
           ;; no other failed dependency.
           (db-update-build-status! "/dep-1.drv" (build-status succeeded))
           (db-mark-failed-dependency-builds)
+          (db-reschedule-builds-without-failed-dependencies)
 
           `((initial ,@initial)
             (final ,@(map status '("/primary-drv-1.drv"
