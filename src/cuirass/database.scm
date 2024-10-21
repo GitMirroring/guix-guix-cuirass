@@ -925,10 +925,7 @@ WHERE specification = " specification
 (define (db-get-build-percentages builds)
   "Return the list of build/\"build percentage\" pairs for BUILDS."
   (define build-ids
-    (format #f "{~a}"
-            (string-join
-             (map (compose number->string build-id) builds)
-             ",")))
+    (list->sql-array (map build-id builds)))
 
   (with-db-connection db
     (let loop ((rows
@@ -983,9 +980,6 @@ ON CONFLICT ON CONSTRAINT jobs_pkey DO NOTHING;"))))
   "Return the jobs inside Jobs table for the EVAL-ID evaluation that are
 matching the given FILTERS.  FILTERS is an assoc list whose possible keys are
 the symbols system and names."
-  (define (format-names names)
-    (format #f "{~a}" (string-join names ",")))
-
   (with-db-connection db
     (let ((query "
 SELECT build, status, name, evaluation, system FROM Jobs
@@ -997,7 +991,7 @@ ORDER BY Jobs.name")
            `((#:evaluation . ,eval-id)
              (#:system . ,(assq-ref filters 'system))
              (#:names . ,(and=> (assq-ref filters 'names)
-                                format-names)))))
+                                list->sql-array)))))
       (let loop ((rows (exec-query/bind-params db query params))
                  (jobs '()))
         (match rows
@@ -1030,9 +1024,6 @@ ORDER BY Jobs.name")
                               #:key spec (limit 10))
   "Return the list of jobs from Jobs table which name is a member of the given
 NAMES list, for the last LIMIT evaluations of SPEC specification."
-  (define (format-names names)
-    (format #f "{~a}" (string-join names ",")))
-
   (with-db-connection db
     (let ((query "
 SELECT name, evaluation, build, status FROM Jobs
@@ -1042,7 +1033,7 @@ ORDER BY id DESC LIMIT :nr)
 AND Jobs.name = ANY(:names);")
           (params
            `((#:spec . ,spec)
-             (#:names . ,(format-names names))
+             (#:names . ,(list->sql-array names))
              (#:nr . ,limit))))
       (let loop ((rows (exec-query/bind-params db query params))
                  (evaluations '()))
@@ -1105,8 +1096,7 @@ not actually failing or if that builds of that job have always failed."
   "Insert into the BuildDependencies table the TARGET-DERIVATIONS as
 dependencies of the given SOURCE-DERIVATION."
   (define target
-    (format #f "{~a}"
-            (string-join target-derivations ",")))
+    (list->sql-array target-derivations))
 
   (with-db-connection db
     (exec-query/bind db "
@@ -1658,11 +1648,7 @@ ORDER BY ~a;"
                                 name)
                                name))
                           (match name
-                            ('ids
-                             (format #f "{~a}"
-                                     (string-join
-                                      (map number->string value)
-                                      ",")))
+                            ('ids (list->sql-array value))
                             ('nr value)
                             ('order #f)           ; Doesn't need binding.
                             ('status #f)          ; Doesn't need binding.
@@ -2019,15 +2005,11 @@ WHERE B.evaluation = " id ";")
 
 (define (db-get-evaluations-absolute-summary evaluations)
   (define eval-ids
-    (format #f "{~a}"
-            (string-join
-             (map (lambda (eval)
-                    (number->string
-                     (if (number? eval)
-                         eval
-                         (build-summary-evaluation-id eval))))
-                  evaluations)
-             ",")))
+    (list->sql-array (map (lambda (eval)
+                            (if (number? eval)
+                                eval
+                                (build-summary-evaluation-id eval)))
+                          evaluations)))
 
   (define (number n)
     (if n (string->number n) 0))
@@ -2325,9 +2307,7 @@ WHERE status = " (build-status submitted) " AND
   "Remove workers with any of the given NAMES.
 Also restart the builds that were started on those workers."
   (define name-array
-    (string-append "{"
-                   (string-join (map object->string names) ",")
-                   "}"))
+    (list->sql-array (map object->string names)))
 
   (with-db-connection db
     ;; Restart the builds that are marked as started on those workers.
