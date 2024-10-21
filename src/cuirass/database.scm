@@ -1667,8 +1667,57 @@ ORDER BY ~a;"
 
 (define (db-get-build derivation-or-id)
   "Retrieve a build in the database which corresponds to DERIVATION-OR-ID."
-  (let ((key (if (number? derivation-or-id) 'id 'derivation)))
-    (expect-one-row (db-get-builds `((,key . ,derivation-or-id))))))
+  ;; This used to be implemented in terms of 'db-get-builds'.  This version
+  ;; uses a trimmed-down query that should perform better.
+  (define selection "\
+SELECT derivation, Builds.id, Builds.timestamp,
+       Builds.starttime, Builds.stoptime, Builds.log, Builds.status,
+       last_status, weather, priority, max_silent, timeout,
+       job_name, system, worker, nix_name, evaluation,
+       Evaluations.specification
+  FROM Builds
+  INNER JOIN Evaluations ON Evaluations.id = Builds.evaluation\n")
+
+  (match (with-timing-check (format #f "getting build for ~a"
+                                    derivation-or-id)
+           (with-db-connection db
+             (exec-query db
+                         (string-append selection
+                                        (if (number? derivation-or-id)
+                                            "WHERE Builds.id = $1"
+                                            "WHERE Builds.derivation = $1"))
+                         (list (if (number? derivation-or-id)
+                                   (number->string derivation-or-id)
+                                   derivation-or-id))))
+           #:threshold 5)
+    (()
+     #f)
+    (((derivation
+       id timestamp starttime stoptime log status
+       last-status weather priority max-silent timeout
+       job-name system worker nix-name eval-id
+       specification))
+     (build (derivation derivation)
+            (id (string->number id))
+            (creation-time (string->number timestamp))
+            (start-time (string->number starttime))
+            (completion-time (string->number stoptime))
+            (log log)
+            (status (string->number status))
+            (last-status (and last-status
+                              (string->number last-status)))
+            (weather (if weather
+                         (string->number weather)
+                         (build-weather unknown)))
+            (priority (string->number priority))
+            (max-silent-time (string->number max-silent))
+            (timeout (string->number timeout))
+            (job-name job-name)
+            (system system)
+            (worker worker)
+            (nix-name nix-name)
+            (evaluation-id (string->number eval-id))
+            (specification-name specification)))))
 
 (define (db-get-pending-derivations)
   "Return the list of derivation file names corresponding to pending builds in
