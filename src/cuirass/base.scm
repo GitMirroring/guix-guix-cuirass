@@ -940,10 +940,19 @@ database."
   (match (db-get-build drv)
     (#f #f)
     (build
-     (memv (build-current-status build)
-           (list (build-status submitted)
-                 (build-status scheduled)
-                 (build-status started))))))
+     (or (memv (build-current-status build)
+               (list (build-status submitted)
+                     (build-status scheduled)
+                     (build-status started)))
+
+         ;; A build marked as 'failed-dependency' can potentially be
+         ;; rescheduled once a dependent has been rebuilt.  Thus, consider it
+         ;; as queued unless all the builds in its evaluation have completed.
+         (and (= (build-current-status build)
+                 (build-status failed-dependency))
+              (let ((eval (db-get-evaluation-summary
+                           (build-evaluation-id build))))
+                (> (evaluation-summary-scheduled eval) 0)))))))
 
 (define* (delete-old-gc-roots directory max-age
                               #:key (check-database? #t))
