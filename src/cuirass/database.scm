@@ -798,13 +798,7 @@ RETURNING id;"))
                    (default (time-second (current-time time-utc))))
   (start-time      build-start-time (default 0))
   (completion-time build-completion-time (default 0))
-  (worker          build-worker (default #f))
-  (products        build-products
-                   (thunked)
-                   (default
-                     (if (= 0 (build-id this-build))
-                         '()
-                         (db-get-build-products (build-id this-build))))))
+  (worker          build-worker (default #f)))
 
 (define (set-build-id b id)
   (build (inherit b) (id id)))
@@ -1424,6 +1418,10 @@ WHERE build = " build-id))
                                     (file path))
                      products)))))))
 
+(define build-products
+  ;; Return the build products of the given build.
+  (compose db-get-build-products build-id))
+
 (define (db-get-builds-by-search filters)
   "Retrieve all builds in the database which are matched by given FILTERS.
 FILTERS is an assoc list whose possible keys are the symbols query,
@@ -1572,25 +1570,6 @@ OR :borderhightime IS NULL OR :borderhighid IS NULL)")))
          (string-split names #\,)
          (string-split paths #\,)))
 
-  (define (format-build-products ids types file-sizes checksums paths)
-    (define (split list)
-      (if list
-          (string-split list #\,)
-          '()))
-
-    (map (lambda (id type file-size checksum path)
-           (build-product (id (string->number id))
-                          (build-id *unspecified*) ;FIXME
-                          (type type)
-                          (file-size (string->number file-size))
-                          (checksum checksum)
-                          (file path)))
-         (split ids)
-         (split types)
-         (split file-sizes)
-         (split checksums)
-         (split paths)))
-
   (define (format-build-dependencies dependencies)
     ;; FIXME: Should return a list of derivations.
     (if dependencies
@@ -1612,17 +1591,11 @@ Builds.starttime, Builds.stoptime, Builds.log, Builds.status,
 Builds.last_status, Builds.weather, Builds.priority, Builds.max_silent,
 Builds.timeout, Builds.job_name, Builds.system,
 Builds.worker, Builds.nix_name, Builds.evaluation, agg.name, agg.outputs_name,
-agg.outputs_path,agg.bp_build, agg.bp_type, agg.bp_file_size,
-agg.bp_checksum, agg.bp_path, agg.bd_target
+agg.outputs_path
 FROM
 (SELECT B.id, B.derivation, B.name,
 string_agg(Outputs.name, ',') AS outputs_name,
 string_agg(Outputs.path, ',') AS outputs_path,
-string_agg(cast(BP.id AS text), ',') AS bp_build,
-string_agg(BP.type, ',') AS bp_type,
-string_agg(cast(BP.file_size AS text), ',') AS bp_file_size,
-string_agg(BP.checksum, ',') AS bp_checksum,
-string_agg(BP.path, ',') AS bp_path,
 build_dependencies(B.id) AS bd_target FROM
 (SELECT Builds.id, Builds.derivation, Specifications.name FROM Builds
 INNER JOIN Evaluations ON Builds.evaluation = Evaluations.id
@@ -1631,7 +1604,6 @@ INNER JOIN Specifications ON Evaluations.specification = Specifications.name
 ORDER BY ~a
 LIMIT :nr) B
 INNER JOIN Outputs ON Outputs.derivation = B.derivation
-LEFT JOIN BuildProducts as BP ON BP.build = B.id
 GROUP BY B.derivation, B.id, B.name) agg
 JOIN Builds on agg.id = Builds.id
 ORDER BY ~a;"
@@ -1662,9 +1634,7 @@ ORDER BY ~a;"
           (((derivation id timestamp starttime stoptime log status
                         last-status weather priority max-silent timeout
                         job-name system worker nix-name eval-id
-                        specification outputs-name outputs-path
-                        products-id products-type products-file-size
-                        products-checksum products-path dependencies)
+                        specification outputs-name outputs-path)
             . rest)
            (loop rest
                  (cons (build (derivation derivation)
@@ -1692,13 +1662,7 @@ ORDER BY ~a;"
                               ;;  (format-build-dependencies dependencies))
                               (outputs (format-outputs outputs-name
                                                        outputs-path
-                                                       derivation))
-                              (products
-                               (format-build-products products-id
-                                                      products-type
-                                                      products-file-size
-                                                      products-checksum
-                                                      products-path)))
+                                                       derivation)))
                        result))))))))
 
 (define (db-get-build derivation-or-id)
