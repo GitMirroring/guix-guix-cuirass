@@ -955,22 +955,29 @@ database."
                 (> (evaluation-summary-scheduled eval) 0)))))))
 
 (define* (delete-old-gc-roots directory max-age
-                              #:key (check-database? #t))
-  "Delete from DIRECTORY garbage-collector roots older than MAX-AGE seconds."
+                              #:key
+                              (derivation-max-age max-age)
+                              (check-database? #t))
+  "Delete from DIRECTORY garbage-collector roots older than MAX-AGE seconds,
+DERIVATION-MAX-AGE for \".drv\" files."
   (define now
     (time-second (current-time time-utc)))
 
   (define (old-root? file)
     (let* ((file (in-vicinity directory file))
+           (derivation? (string-suffix? ".drv" file))
            (stat (false-if-exception (lstat file))))
       (and stat
            (eq? 'symlink (stat:type stat))
-           (>= (- now (stat:mtime stat)) max-age)
+           (>= (- now (stat:mtime stat))
+               (if derivation?
+                   derivation-max-age
+                   max-age))
 
            ;; If the GC root corresponds to the derivation of a build
            ;; that's still queued, do not remove it.
            (or (not check-database?)
-               (not (string-suffix? ".drv" file))
+               (not derivation?)
                (not (derivation-queued? (readlink file)))))))
 
   (log-info "deleting old GC roots from '~a'..." directory)
@@ -985,18 +992,23 @@ database."
                files))))
 
 (define* (spawn-gc-root-cleaner max-age #:optional (period (* 3600 24))
-                                #:key (check-database? #t))
+                                #:key
+                                (check-database? #t)
+                                (derivation-max-age max-age))
   "Spawn an agent that, every PERIOD seconds, deletes GC roots that are older
-than MAX-AGE seconds and that are known to be no longer needed.
+than MAX-AGE seconds (DERIVATION-MAX-AGE for roots to \".drv\" items) and that
+are known to be no longer needed.
 
 When CHECK-DATABASE? is true, connect to the database server to get
 information about derivations that are still needed by queued builds."
   (spawn-fiber
    (lambda ()
-     (log-info "unused GC roots older than ~as will be deleted every ~as"
-               max-age period)
+     (log-info "unused GC roots older than ~as (~as for derivations) \
+will be deleted every ~as"
+               max-age derivation-max-age period)
      (let loop ()
        (delete-old-gc-roots (%gc-root-directory) max-age
+                            #:derivation-max-age derivation-max-age
                             #:check-database? check-database?)
        (sleep period)
        (loop))))

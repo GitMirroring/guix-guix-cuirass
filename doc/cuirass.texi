@@ -535,11 +535,14 @@ Read parameters from the given @var{parameters-file}.  The supported
 parameters are described here (@pxref{Parameters}).
 
 @item --ttl=@var{duration}
+@itemx --derivation-ttl=@var{duration}
 Cuirass registers build results as garbage collector (GC) roots, thereby
 preventing them from being deleted by the GC.  The @option{--ttl} option
 instructs it to keep those GC roots live for at least @var{duration}---e.g.,
 @code{1m} for one month, @code{2w} for two weeks, and so on.  The default is
-30 days.
+30 days.  The @option{--derivation-ttl} specifies that duration for the
+GC roots of derivations themselves (@file{.drv} files in the store); it
+defaults to twice the value of @option{--ttl}.
 
 Those GC roots are typically stored in
 @file{/var/guix/gcroots/profiles/per-user/@var{user}/cuirass}, where @var{user} is the

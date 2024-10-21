@@ -54,6 +54,8 @@
                             Read parameters for PARAMFILE.
   -D  --database=DB         Use DB to store build results.
       --ttl=DURATION        Keep build results live for at least DURATION.
+      --derivation-ttl=DURATION
+                            Keep build derivations live for at least DURATION.
       --evaluation-ttl=DURATION
                             Remove evaluations older than DURATION.
   -I, --interval=N          Wait at most N seconds between each poll
@@ -79,6 +81,7 @@
     (parallel-evaluations             (value #t))
     (fallback                         (value #f))
     (ttl                              (value #t))
+    (derivation-ttl                   (value #t))
     (evaluation-ttl                   (value #t))
     (version        (single-char #\V) (value #f))
     (help           (single-char #\h) (value #f))))
@@ -232,27 +235,31 @@
         ;; If we cannot create the gcroot directory, it should be done later
         ;; on by guix-daemon itself.
         (false-if-exception (mkdir-p (%gc-root-directory)))
-        (let ((one-shot? (option-ref opts 'one-shot #f))
-              (interval (string->number (option-ref opts 'interval "600")))
-              (specfile (option-ref opts 'specifications #f))
-              (paramfile (option-ref opts 'parameters #f))
-              (gc-root-ttl (time-second
-                            (string->duration (option-ref opts 'ttl "30d"))))
-              (evaluation-ttl (time-second
-                               (string->duration
-                                (option-ref opts 'evaluation-ttl "24m"))))
-              (max-parallel-evaluations
-               (or (and=> (option-ref opts 'parallel-evaluations #f)
-                          string->number)
-                   (min (current-processor-count) 8)))
+        (let* ((one-shot? (option-ref opts 'one-shot #f))
+               (interval (string->number (option-ref opts 'interval "600")))
+               (specfile (option-ref opts 'specifications #f))
+               (paramfile (option-ref opts 'parameters #f))
+               (gc-root-ttl (time-second
+                             (string->duration (option-ref opts 'ttl "30d"))))
+               (derivation-gc-root-ttl
+                (or (and=> (option-ref opts 'derivation-ttl #f)
+                           (compose time-second string->duration))
+                    (* gc-root-ttl 2)))
+               (evaluation-ttl (time-second
+                                (string->duration
+                                 (option-ref opts 'evaluation-ttl "24m"))))
+               (max-parallel-evaluations
+                (or (and=> (option-ref opts 'parallel-evaluations #f)
+                           string->number)
+                    (min (current-processor-count) 8)))
 
-              ;; Since our work is mostly I/O-bound, default to a maximum of 8
-              ;; kernel threads.  Going beyond that can increase overhead (GC
-              ;; may not scale well, work-stealing may become detrimental,
-              ;; etc.) for little in return.
-              (threads   (or (and=> (option-ref opts 'threads #f)
-                                    string->number)
-                             (min (current-processor-count) 8))))
+               ;; Since our work is mostly I/O-bound, default to a maximum of 8
+               ;; kernel threads.  Going beyond that can increase overhead (GC
+               ;; may not scale well, work-stealing may become detrimental,
+               ;; etc.) for little in return.
+               (threads   (or (and=> (option-ref opts 'threads #f)
+                                     string->number)
+                              (min (current-processor-count) 8))))
           (prepare-git)
 
           (log-info "running Fibers on ~a kernel threads" threads)
@@ -303,7 +310,9 @@
                        (spawn-bridge (open-bridge-socket) registry))
 
                      ;; Periodically delete old GC roots.
-                     (spawn-gc-root-cleaner gc-root-ttl)
+                     (spawn-gc-root-cleaner gc-root-ttl
+                                            #:derivation-max-age
+                                            derivation-gc-root-ttl)
 
                      ;; Periodically delete old evaluations and builds.
                      (spawn-database-cleaner evaluation-ttl)
