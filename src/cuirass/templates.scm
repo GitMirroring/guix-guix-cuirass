@@ -39,6 +39,7 @@
   #:use-module (cuirass database)
   #:use-module (cuirass remote)
   #:use-module (cuirass specification)
+  #:use-module ((cuirass utils) #:select (assert))
   #:export (html-page
             specifications-table
             specification-edit
@@ -1054,7 +1055,7 @@ the existing SPEC otherwise."
 (define* (evaluation-info-table name evaluations id-min id-max
                                 #:key (active? #t)
                                 absolute-summary last-update-times)
-  "Return HTML for the EVALUATION table NAME. ID-MIN and ID-MAX are
+  "Return HTML for the EVALUATION table NAME, a string.  ID-MIN and ID-MAX are
 global minimal and maximal id.
 
 Optionally, LAST-UPDATE-TIMES is a list of times at which the repositories of
@@ -1065,6 +1066,7 @@ NAME have been checked; it is #f when that information is unavailable."
                (build-summary-evaluation-id eval)))
           absolute-summary))
 
+  (assert (string? name))
   `((div (@ (class "d-flex flex-row mb-3"))
          (div (@ (class "lead mr-auto"))
               "Evaluations of " ,name)
@@ -1100,12 +1102,12 @@ NAME have been checked; it is #f when that information is unavailable."
                (a (@ (class "btn btn-info mx-2")
                      (href ,(string-append
                              "/admin/specifications/activate/"
-                             (symbol->string name))))
+                             name)))
                   "Activate")
                (a (@ (class "btn btn-danger mx-2")
                      (href ,(string-append
                              "/admin/specifications/delete/"
-                             (symbol->string name))))
+                             name)))
                   "Delete")))
 
     (table
