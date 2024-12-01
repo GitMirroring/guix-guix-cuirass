@@ -274,7 +274,9 @@ still be substituted."
   (define (run-build-plan store drv build)
     ;; Build DRV and its dependencies, sending a "build failed" message as
     ;; soon as one of them fails.
-    ;; XXX: Assuming BUILD is in topological order.
+    ;;
+    ;; This assumes that BUILD is in topological order, which is the case
+    ;; since Guix commit c62f8ab11ff915bd834fc1db5dba3449c9b4b474 (Oct. 2024).
     (log-info "~a: build plan of '~a' includes ~a derivations"
               (worker-name worker) drv (length build))
 
