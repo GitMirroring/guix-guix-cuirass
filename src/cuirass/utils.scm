@@ -22,6 +22,7 @@
 (define-module (cuirass utils)
   #:use-module (cuirass logging)
   #:use-module (ice-9 atomic)
+  #:use-module (ice-9 exceptions)
   #:use-module (ice-9 match)
   #:use-module (ice-9 threads)
   #:use-module (rnrs bytevectors)
@@ -35,7 +36,12 @@
   #:use-module (fibers channels)
   #:use-module (fibers operations)
   #:use-module (fibers timers)
-  #:export (define-enumeration
+  #:export (assert
+            cuirass-assertion-failure?
+            cuirass-assertion-failure-location
+            cuirass-assertion-failure-expression
+
+            define-enumeration
 
             make-resource-pool
             with-resource-from-pool
@@ -53,6 +59,30 @@
 
             atomic-box-fetch-and-increment!
             atomic-box-fetch-and-decrement!))
+
+(define-exception-type &cuirass-assertion-failure &assertion-failure
+  make-cuirass-assertion-failure
+  cuirass-assertion-failure?
+  (expression cuirass-assertion-failure-expression)
+  (location cuirass-assertion-failure-location))
+
+(define-syntax assert                             ;taken from SSAX
+  (syntax-rules (report:)
+    ((assert "doit" (expr ...) (r-exp ...))
+     (cond
+      ((and expr ...) => (lambda (x) x))
+      (else
+       (raise-exception
+        (make-cuirass-assertion-failure (list '(and expr ...) r-exp ...)
+                                        '(current-source-location))))))
+    ((assert "collect" (expr ...))
+     (assert "doit" (expr ...) ()))
+    ((assert "collect" (expr ...) report: r-exp ...)
+     (assert "doit" (expr ...) (r-exp ...)))
+    ((assert "collect" (expr ...) expr1 stuff ...)
+     (assert "collect" (expr ... expr1) stuff ...))
+    ((assert stuff ...)
+     (assert "collect" () stuff ...))))
 
 (define-syntax-rule (define-enumeration name (symbol value) ...)
   "Define an 'enum' type with the given SYMBOL/VALUE pairs.  NAME is defined a
