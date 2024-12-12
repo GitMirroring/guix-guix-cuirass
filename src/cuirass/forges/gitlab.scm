@@ -123,15 +123,15 @@
          (period (if (and cuirass-options
                           (jobset-options-period cuirass-options))
                      (jobset-options-period cuirass-options)
-                     3600))
+                     %default-jobset-options-period))
          (priority (if (and cuirass-options
                             (jobset-options-priority cuirass-options))
                        (jobset-options-priority cuirass-options)
-                       1))
+                       %default-jobset-options-priority))
          (systems (if (and cuirass-options
                            (jobset-options-systems cuirass-options))
                       (jobset-options-systems cuirass-options)
-                      (list "x86_64-linux"))))
+                      %default-jobset-options-systems)))
     (specification
      (name spec-name)
      (build build)

@@ -16,7 +16,8 @@
 ;;; You should have received a copy of the GNU General Public License
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
-(use-modules (cuirass forges gitlab)
+(use-modules (cuirass forges)
+             (cuirass forges gitlab)
              (cuirass specification)
              (cuirass utils)
              (tests common)
@@ -172,9 +173,9 @@
              (url "https://gitlab.instance.test/source-repo/fork-name.git")
              (branch "test-branch"))
             %default-channels))
-    (priority 1)
-    (period 3600)
-    (systems (list "x86_64-linux")))))
+    (priority %default-jobset-options-priority)
+    (period %default-jobset-options-period)
+    (systems %default-jobset-options-systems))))
 
 (test-assert "custom-json"
   (specifications=?
@@ -211,9 +212,9 @@
              (url "https://gitlab.instance.test/source-repo/fork-name.git")
              (branch "test-branch"))
             %default-channels))
-    (priority 1)
-    (period 3600)
-    (systems (list "x86_64-linux")))))
+    (priority %default-jobset-options-priority)
+    (period %default-jobset-options-period)
+    (systems %default-jobset-options-systems))))
 
 (test-assert "custom-json-name-prefix"
   (specifications=?
@@ -230,9 +231,9 @@
              (url "https://gitlab.instance.test/source-repo/fork-name.git")
              (branch "test-branch"))
             %default-channels))
-    (priority 1)
-    (period 3600)
-    (systems (list "x86_64-linux")))))
+    (priority %default-jobset-options-priority)
+    (period %default-jobset-options-period)
+    (systems %default-jobset-options-systems))))
 
 (test-assert "custom-json-build-all"
   (specifications=?

@@ -20,7 +20,11 @@
   #:use-module (cuirass specification)
   #:use-module (json)
   #:use-module (ice-9 match)
-  #:export (make-jobset-options
+  #:export (%default-jobset-options-period
+            %default-jobset-options-priority
+            %default-jobset-options-systems
+
+            make-jobset-options
             jobset-options?
             json->jobset-options
             jobset-options-name-prefix
@@ -35,6 +39,16 @@
 ;;; forges modules.
 ;;;
 ;;; Code:
+
+;; Default polling period for jobsets created using a forge module.
+(define %default-jobset-options-period 3600)
+
+;; Default priority for jobsets created using a forge module.
+(define %default-jobset-options-priority 5)
+
+;; Default target systems for jobsets created using a forge module.
+(define %default-jobset-options-systems
+  (list "x86_64-linux"))
 
 ;; This mapping defines a specific JSON dictionary used for tweaking Cuirass
 ;; options. It is not included in the JSON data sent by default by Gitlab and
