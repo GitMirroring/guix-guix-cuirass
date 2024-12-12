@@ -52,7 +52,8 @@ dist_pkgmodule_DATA =				\
   src/cuirass/store.scm				\
   src/cuirass/base.scm				\
   src/cuirass/database.scm			\
-  src/cuirass/gitlab.scm                        \
+  src/cuirass/forges.scm                        \
+  src/cuirass/forges/gitlab.scm                 \
   src/cuirass/http.scm				\
   src/cuirass/logging.scm			\
   src/cuirass/mail.scm				\

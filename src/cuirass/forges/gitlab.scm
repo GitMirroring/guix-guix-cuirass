@@ -1,5 +1,5 @@
 ;;;; gitlab.scm -- Gitlab JSON mappings
-;;; Copyright © 2024 Romain Garbage <guix-devel@rgarbage.fr>
+;;; Copyright © 2024 Romain Garbage <romain.garbage@inria.fr>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -16,7 +16,8 @@
 ;;; You should have received a copy of the GNU General Public License
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
-(define-module (cuirass gitlab)
+(define-module (cuirass forges gitlab)
+  #:use-module (cuirass forges)
   #:use-module (cuirass specification)
   #:use-module (json)
   #:use-module (guix channels)
@@ -59,42 +60,6 @@
   json->gitlab-project
   (name    gitlab-project-name "name"
            string->symbol))
-
-;; This mapping defines a specific JSON dictionary used for tweaking Cuirass
-;; options. It is not included in the JSON data sent by default by Gitlab and
-;; must be used through the custom template mechanism (see documentation).
-(define-json-mapping <jobset-options>
-  make-jobset-options
-  jobset-options?
-  json->jobset-options
-  (name-prefix jobset-options-name-prefix "name_prefix"
-               (lambda (v)
-                 (if (unspecified? v)
-                     #f
-                     (string->symbol v))))
-  (build jobset-options-build "build"
-         (match-lambda
-           ((? unspecified?)
-            #f)
-           (((key . val) _ ...)
-            (cons (string->symbol key) (vector->list val)))
-           (str
-            (string->symbol str))))
-  (period jobset-options-period "period"
-          (lambda (v)
-            (if (unspecified? v)
-                #f
-                v)))
-  (priority jobset-options-priority "priority"
-            (lambda (v)
-              (if (unspecified? v)
-                  #f
-                  v)))
-  (systems jobset-options-systems "systems"
-           (lambda (v)
-             (if (unspecified? v)
-                 #f
-                 (vector->list v)))))
 
 (define-json-mapping <gitlab-merge-request>
   make-gitlab-merge-request

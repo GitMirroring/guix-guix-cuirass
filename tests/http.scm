@@ -22,7 +22,7 @@
 (use-modules ((cuirass base) #:select (%bridge-socket-file-name))
              (cuirass http)
              (cuirass database)
-             (cuirass gitlab)
+             (cuirass forges gitlab)
              (cuirass specification)
              (cuirass utils)
              (tests common)
