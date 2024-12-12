@@ -31,7 +31,7 @@
             test-init-db!
             with-guix-daemon
             wait-for-bridge
-            specifications-equal?))
+            specifications=?))
 
 (define %db
   (make-parameter #f))
@@ -125,7 +125,7 @@ Return the socket on success and #f on failure."
                         (strerror (system-error-errno args)))
                 #f)))))))
 
-(define (specifications-equal? spec1 spec2)
+(define (specifications=? spec1 spec2)
   "Return true if SPEC2 and SPEC2 are equivalent, false otherwise."
   (and (eq? (specification-name spec1)
             (specification-name spec2))

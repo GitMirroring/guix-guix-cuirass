@@ -158,7 +158,7 @@
   }")
 
 (test-assert "default-json"
-  (specifications-equal?
+  (specifications=?
    (let ((event (json->gitlab-event default-mr-json)))
      (gitlab-merge-request->specification
       (gitlab-event-value event)
@@ -177,7 +177,7 @@
     (systems (list "x86_64-linux")))))
 
 (test-assert "custom-json"
-  (specifications-equal?
+  (specifications=?
    (let ((event (json->gitlab-event custom-mr-json)))
      (gitlab-merge-request->specification
       (gitlab-event-value event)
@@ -197,7 +197,7 @@
                    "aarch64-linux")))))
 
 (test-assert "custom-json-multiple-packages"
-  (specifications-equal?
+  (specifications=?
    (let ((event (json->gitlab-event custom-mr-json-multiple-packages)))
      (gitlab-merge-request->specification
       (gitlab-event-value event)
@@ -216,7 +216,7 @@
     (systems (list "x86_64-linux")))))
 
 (test-assert "custom-json-name-prefix"
-  (specifications-equal?
+  (specifications=?
    (let ((event (json->gitlab-event custom-mr-json-name-prefix)))
      (gitlab-merge-request->specification
       (gitlab-event-value event)
@@ -235,7 +235,7 @@
     (systems (list "x86_64-linux")))))
 
 (test-assert "custom-json-build-all"
-  (specifications-equal?
+  (specifications=?
    (let ((event (json->gitlab-event custom-mr-json-build-all)))
      (gitlab-merge-request->specification
       (gitlab-event-value event)
