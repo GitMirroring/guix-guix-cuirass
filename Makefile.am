@@ -53,6 +53,7 @@ dist_pkgmodule_DATA =				\
   src/cuirass/base.scm				\
   src/cuirass/database.scm			\
   src/cuirass/forges.scm                        \
+  src/cuirass/forges/forgejo.scm                \
   src/cuirass/forges/gitlab.scm                 \
   src/cuirass/http.scm				\
   src/cuirass/logging.scm			\
@@ -168,6 +169,7 @@ TESTS = \
 ## tests/basic.sh # takes too long to execute
   tests/store.scm \
   tests/database.scm \
+  tests/forgejo.scm \
   tests/gitlab.scm \
   tests/http.scm \
   tests/metrics.scm \
