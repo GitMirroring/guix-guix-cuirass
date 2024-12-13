@@ -40,6 +40,8 @@ webmoduledir = $(guilesitedir)/web/server
 webobjectdir = $(guileobjectdir)/web/server
 scriptsmoduledir = $(guilesitedir)/$(PACKAGE)/scripts
 scriptsobjectdir = $(guileobjectdir)/$(PACKAGE)/scripts
+forgesmoduledir = $(guilesitedir)/$(PACKAGE)/forges
+forgesobjectdir = $(guileobjectdir)/$(PACKAGE)/forges
 sqldir = $(pkgdatadir)/sql
 staticdir = $(pkgdatadir)/static
 cssdir = $(staticdir)/css
@@ -53,8 +55,6 @@ dist_pkgmodule_DATA =				\
   src/cuirass/base.scm				\
   src/cuirass/database.scm			\
   src/cuirass/forges.scm                        \
-  src/cuirass/forges/forgejo.scm                \
-  src/cuirass/forges/gitlab.scm                 \
   src/cuirass/http.scm				\
   src/cuirass/logging.scm			\
   src/cuirass/mail.scm				\
@@ -77,6 +77,10 @@ dist_scriptsmodule_DATA =			\
   src/cuirass/scripts/remote-worker.scm         \
   src/cuirass/scripts/web.scm
 
+dist_forgesmodule_DATA =			\
+  src/cuirass/forges/forgejo.scm                \
+  src/cuirass/forges/gitlab.scm
+
 nodist_pkgmodule_DATA = \
   src/cuirass/config.scm
 
@@ -87,7 +91,10 @@ nodist_pkgobject_DATA = \
 dist_webmodule_DATA =				\
   src/web/server/fiberized.scm
 
-nodist_scriptsobject_DATA =				\
+nodist_forgesobject_DATA =			\
+  $(dist_forgesmodule_DATA:.scm=.go)
+
+nodist_scriptsobject_DATA =			\
   $(dist_scriptsmodule_DATA:.scm=.go)
 
 nodist_webobject_DATA =				\
