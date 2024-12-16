@@ -58,6 +58,8 @@
                             Keep build derivations live for at least DURATION.
       --evaluation-ttl=DURATION
                             Remove evaluations older than DURATION.
+      --build-expiry=DURATION
+                            Cancel pending builds older than DURATION.
   -I, --interval=N          Wait at most N seconds between each poll
       --build-remote        Use the remote build mechanism
       --parallel-evaluations=N
@@ -83,6 +85,7 @@
     (ttl                              (value #t))
     (derivation-ttl                   (value #t))
     (evaluation-ttl                   (value #t))
+    (build-expiry                     (value #t))
     (version        (single-char #\V) (value #f))
     (help           (single-char #\h) (value #f))))
 
@@ -248,6 +251,9 @@
                (evaluation-ttl (time-second
                                 (string->duration
                                  (option-ref opts 'evaluation-ttl "24m"))))
+               (build-expiry (time-second
+                              (string->duration
+                               (option-ref opts 'build-expiry "4m"))))
                (max-parallel-evaluations
                 (or (and=> (option-ref opts 'parallel-evaluations #f)
                            string->number)
@@ -316,6 +322,9 @@
 
                      ;; Periodically delete old evaluations and builds.
                      (spawn-database-cleaner evaluation-ttl)
+
+                     ;; Periodically cancel old pending builds.
+                     (spawn-build-queue-cleaner build-expiry)
 
                      (spawn-fiber
                       (essential-task

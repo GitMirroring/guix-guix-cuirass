@@ -556,6 +556,14 @@ years.
 This periodic cleanup ensures the database does not grow indefinitely.
 It can also make some operations faster.
 
+@item --build-expiry=@var{duration}
+Periodically cancel pending builds older than @var{duration}, 4 months
+by default.
+
+This ensures that the backlog does not grow endlessly.  Use a low value
+like @code{2w} (two weeks) when build freshness is more important than
+completeness.
+
 @item --interval=@var{n}
 @itemx -I @var{n}
 Wait at most @var{n} seconds between each poll.

@@ -75,6 +75,7 @@
             spawn-jobset-registry
             spawn-gc-root-cleaner
             spawn-build-maintainer
+            spawn-build-queue-cleaner
             spawn-database-cleaner
 
             lookup-jobset
@@ -1060,6 +1061,24 @@ one of the following symbols denoting the specific maintenance task requested:
   (let ((channel (make-channel)))
     (spawn-fiber (build-maintainer channel #:period period))
     channel))
+
+(define (build-queue-cleaner period expiry)
+  (log-info "pending builds older than ~as will be canceled every ~as"
+            expiry period)
+  (let loop ()
+    (db-cancel-old-pending-builds expiry)
+    (sleep period)
+    (loop)))
+
+(define* (spawn-build-queue-cleaner expiry #:optional (period (* 24 3600)))
+  "Spawn an agent that periodically cancels pending builds that are more than
+EXPIRY second old.
+
+In an ideal world, it won't find anything to cancel; in practice, that can
+prove to be useful for underpowered targets, where freshness matters more than
+completeness."
+  (spawn-fiber (build-queue-cleaner period expiry))
+  #t)
 
 (define* (spawn-database-cleaner evaluation-max-age
                                  #:optional (period (* 3600 24 7)))
