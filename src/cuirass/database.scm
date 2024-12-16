@@ -220,6 +220,7 @@
             db-remove-workers
             db-clear-workers
             db-clear-build-queue
+            db-cancel-old-pending-builds
             db-get-log-from-output
             ;; Parameters.
             %create-database?
@@ -2315,6 +2316,17 @@ WHERE status = " (build-status submitted) " AND
       (unless (zero? rescheduled)
         (log-info "rescheduled ~a builds submitted more than ~as ago"
                   rescheduled %build-submission-timeout)))))
+
+(define (db-cancel-old-pending-builds age)
+  "Cancel pending builds that were queued more than AGE seconds ago."
+  (with-db-connection db
+    (let ((canceled (exec-query/bind db "\
+UPDATE Builds SET status = " (build-status canceled) "
+ WHERE status = " (build-status scheduled) "
+   AND timestamp < (extract (epoch from now())::int - " age ");")))
+      (unless (zero? canceled)
+        (log-info "canceled ~a pending builds submitted more than ~as ago"
+                  canceled age)))))
 
 (define (db-remove-workers names)
   "Remove workers with any of the given NAMES.
