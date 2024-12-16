@@ -1,5 +1,6 @@
 ;;; metrics.scm -- Compute and store metrics.
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
+;;; Copyright © 2024 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -47,12 +48,28 @@
 ;;; Metric record.
 ;;;
 
+(define-syntax define-symbol-validation
+  (syntax-rules ()
+    "Define NAME as a macro that statically validates that it's always passed
+a literal symbol among VALID-SYMBOL."
+    ((_ name (valid-symbol ...))
+     (define-syntax name
+       (syntax-rules (quote valid-symbol ...)
+         "Raise a syntax error when passed a value that is not a valid symbol
+literal for 'field-type'."
+         ((_ (quote valid-symbol)) 'valid-symbol)
+         ...)))))
+
+(define-symbol-validation validate-field-type-value
+  (int string specification-name))
+
 (define-record-type* <metric> metric make-metric
   metric?
   (id              metric-id)
   (compute-proc    metric-compute-proc)
   (field-type      metric-field-type
-                   (default 'int))
+                   (default 'int)
+                   (sanitize validate-field-type-value))
   (field-proc      metric-field-proc
                    (default #f)))
 
@@ -241,19 +258,19 @@ to_timestamp(stoptime)::date > 'today'::date - interval '1 day'"))))
    ;; Average evaluation duration per specification.
    (metric
     (id 'average-10-last-eval-duration-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc
      (cut db-average-eval-duration-per-spec <> #:limit 10)))
 
    (metric
     (id 'average-100-last-eval-duration-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc
      (cut db-average-eval-duration-per-spec <> #:limit 100)))
 
    (metric
     (id 'average-eval-duration-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc db-average-eval-duration-per-spec))
 
    ;; Builds count per day.
@@ -277,19 +294,19 @@ to_timestamp(stoptime)::date > 'today'::date - interval '1 day'"))))
    ;; Percentage of failed evaluations per specification.
    (metric
     (id 'percentage-failure-10-last-eval-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc
      (cut db-percentage-failed-eval-per-spec <> #:limit 10)))
 
    (metric
     (id 'percentage-failure-100-last-eval-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc
      (cut db-percentage-failed-eval-per-spec <> #:limit 100)))
 
    (metric
     (id 'percentage-failed-eval-per-spec)
-    (field-type 'string)
+    (field-type 'specification-name)
     (compute-proc db-percentage-failed-eval-per-spec))
 
    ;; Average time to start a build for an evaluation.
