@@ -350,13 +350,17 @@ to identify the metric type in database."
     (compute field)))
 
 (define* (db-get-metric id field)
-  "Return the metric with the given ID and FIELD."
+  "Return the metric with the given ID and FIELD, #f if it cannot be found."
   (with-db-connection db
     (let* ((metric (find-metric id))
            (type (metric->type metric)))
-      (return-inexact
-       (exec-query/bind db "SELECT value from Metrics
-WHERE type = " type " AND field = " field ";")))))
+      (match (expect-one-row (exec-query/bind db "\
+SELECT value from Metrics
+WHERE type = " type " AND field = " field ";"))
+        ((row) (match (string->number row)
+                 ((? exact? number) (exact->inexact number))
+                 (number number)))
+        (#f #f)))))
 
 (define* (db-get-metrics-with-id id
                                  #:key
