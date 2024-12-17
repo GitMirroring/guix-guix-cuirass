@@ -25,6 +25,7 @@
   #:use-module (fibers channels)
   #:use-module (cuirass logging)
   #:use-module (cuirass database)
+  #:autoload   (cuirass metrics) (db-remove-specification-metrics)
   #:use-module (cuirass remote)
   #:use-module (cuirass specification)
   #:use-module (cuirass store)
@@ -929,7 +930,13 @@ database."
      (log-warning "attempt to remove non-existent jobset '~a'" spec))
     (jobset
      (put-message jobset 'terminate)))
-  (db-remove-specification spec))
+  (let ((removed (db-remove-specification spec)))
+    (unless (zero? removed)
+      ;; Remove metrics associated with SPEC so that they do not accumulate on
+      ;; the /metrics page, in particular with transient specs for merge
+      ;; requests.
+      (db-remove-specification-metrics spec))
+    removed))
 
 
 ;;;
