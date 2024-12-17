@@ -1549,13 +1549,6 @@ return DEFAULT."
 (define* (run-cuirass-server #:key (host "localhost") (port 8080)
                              (bridge-socket-file-name
                               (%bridge-socket-file-name)))
-  (define (open-bridge-socket)
-    (let ((sock (socket AF_UNIX
-                        (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
-                        0)))
-      (connect sock AF_UNIX bridge-socket-file-name)
-      sock))
-
   (let* ((host-info  (gethostbyname host))
          (address    (inet-ntop (hostent:addrtype host-info)
                                 (car (hostent:addr-list host-info)))))
@@ -1566,7 +1559,9 @@ return DEFAULT."
     ;; process.
     (let ((connections (and bridge-socket-file-name
                             (unfold (cut >= <> %bridge-connection-count)
-                                    (lambda (_) (open-bridge-socket))
+                                    (lambda (_)
+                                      (open-bridge-connection
+                                       bridge-socket-file-name))
                                     1+
                                     0))))
       (when connections

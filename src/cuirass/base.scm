@@ -89,6 +89,7 @@
 
             ;; Parameters.
             %bridge-socket-file-name
+            open-bridge-connection
             %package-cachedir
             %fallback?))
 
@@ -167,6 +168,15 @@
 (define %bridge-socket-file-name
   (make-parameter (string-append (%cuirass-run-state-directory)
                                  "/cuirass/bridge")))
+
+(define* (open-bridge-connection #:optional (file (%bridge-socket-file-name)))
+  "Open a client connection to the \"bridge\" with 'cuirass register'; return the
+socket."
+  (let ((sock (socket AF_UNIX
+                      (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
+                      0)))
+    (connect sock AF_UNIX file)
+    sock))
 
 
 ;;;
