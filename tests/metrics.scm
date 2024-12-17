@@ -143,6 +143,13 @@ nix_name, log, status, timestamp, starttime, stoptime) VALUES
       (db-update-metric 'evaluation-completion-speed 4)
       (db-get-metric 'evaluation-completion-speed 4)))
 
+  (test-equal "db-remove-specification-metrics"
+    '(#f #f)
+    (begin
+      (db-remove-specification-metrics "guix")
+      (list (db-get-metric 'average-eval-duration-per-spec "guix")
+            (db-get-metric 'average-10-last-eval-duration-per-spec "guix"))))
+
   (test-equal "builds-per-machine"
     1.0
     (begin

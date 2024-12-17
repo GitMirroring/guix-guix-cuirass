@@ -41,7 +41,8 @@
             db-get-metric
             db-get-metrics-with-id
             db-update-metric
-            db-update-metrics))
+            db-update-metrics
+            db-remove-specification-metrics))
 
 
 ;;;
@@ -361,6 +362,19 @@ WHERE type = " type " AND field = " field ";"))
                  ((? exact? number) (exact->inexact number))
                  (number number)))
         (#f #f)))))
+
+(define (db-remove-specification-metrics name)
+  "Delete metrics that correspond to the specification called NAME."
+  (for-each (lambda (metric index)
+              (when (eq? (metric-field-type metric) 'specification-name)
+                (with-db-connection db
+                  (let ((deleted (exec-query/bind db "\
+DELETE FROM Metrics WHERE type =" index " AND field = " name ";")))
+                    (unless (zero? deleted)
+                      (log-info "deleted ~a metrics of type '~a' for specification '~a'"
+                                deleted (metric-id metric) name))))))
+            %metrics
+            (iota (length %metrics))))
 
 (define* (db-get-metrics-with-id id
                                  #:key
