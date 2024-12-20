@@ -97,8 +97,9 @@
   "{
     \"event_type\": \"merge_request\",
     \"project\": {
-        \"name\": \"test-name\"
-    },
+        \"name\": \"test-name\",
+        \"http_url\": \"https://gitlab.instance.test/source-repo\"
+     },
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
@@ -106,9 +107,16 @@
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/fork-name\",
             \"name\": \"test-project\"
-        }
-    }
+        },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
+            \"name\": \"project-name\"
+        },
+       \"url\": \"https://gitlab.instance.test/source-repo/-/merge_requests/1\"
+     }
   }")
 
 (define gitlab-merge-request-json-close
@@ -125,6 +133,10 @@
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"name\": \"test-project\"
+        },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"name\": \"project-name\"
         }
     }
   }")

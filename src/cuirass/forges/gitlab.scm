@@ -64,6 +64,9 @@
   (source-branch   gitlab-merge-request-source-branch "source_branch")
   (source          gitlab-merge-request-source "source"
                    json->gitlab-project)
+  (target-branch   gitlab-merge-request-target-branch "target_branch")
+  (target          gitlab-merge-request-target "target"
+                   json->gitlab-project)
   (id              gitlab-merge-request-id "iid")
   (url             gitlab-merge-request-url)
   (cuirass-options gitlab-merge-request-cuirass-options "cuirass"

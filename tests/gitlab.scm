@@ -51,6 +51,11 @@
             \"homepage\": \"https://gitlab.instance.test/source-repo/fork-name\",
             \"name\": \"test-project\"
         },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
+            \"name\": \"project-name\"
+        },
         \"url\": \"https://gitlab.instance.test/source-repo/-/merge_requests/1\"
     }
   }")
@@ -69,6 +74,10 @@
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"name\": \"test-project\"
+        },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"name\": \"project-name\"
         },
         \"cuirass\": {
             \"period\": 25,
@@ -101,6 +110,10 @@
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"name\": \"test-project\"
         },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"name\": \"project-name\"
+        },
         \"cuirass\": {
             \"build\": {
                 \"packages\": [
@@ -128,6 +141,10 @@
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"name\": \"test-project\"
         },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"name\": \"project-name\"
+        },
         \"cuirass\": {
             \"name_prefix\": \"prefix\"
         }
@@ -149,6 +166,11 @@
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"homepage\": \"https://gitlab.instance.test/source-repo/fork-name\",
             \"name\": \"test-project\"
+        },
+        \"target\": {
+            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
+            \"name\": \"project-name\"
         },
         \"cuirass\": {
             \"period\": 25,
