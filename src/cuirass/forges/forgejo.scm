@@ -51,7 +51,8 @@
   json->forgejo-repository
   (name forgejo-repository-name "name"
         string->symbol)
-  (url  forgejo-repository-url "clone_url"))
+  (url  forgejo-repository-url "clone_url")
+  (home-page forgejo-repository-home-page "html_url"))
 
 ;; This maps to the top level JSON object.
 (define-json-mapping <forgejo-pull-request-event>

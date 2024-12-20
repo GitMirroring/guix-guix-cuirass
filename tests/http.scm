@@ -159,7 +159,8 @@
         \"sha\": \"666af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
         \"repo\": {
           \"name\": \"project-name\",
-          \"clone_url\": \"https://forgejo.instance.test/base-repo/project-name.git\"
+          \"clone_url\": \"https://forgejo.instance.test/base-repo/project-name.git\",
+          \"html_url\": \"https://forgejo.instance.test/base-repo/project-name\"
         }
       },
       \"head\": {
@@ -168,7 +169,8 @@
         \"sha\": \"582af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
         \"repo\": {
           \"name\": \"fork-name\",
-          \"clone_url\": \"https://forgejo.instance.test/source-repo/fork-name.git\"
+          \"clone_url\": \"https://forgejo.instance.test/source-repo/fork-name.git\",
+          \"html_url\": \"https://forgejo.instance.test/source-repo/fork-name\"
         }
       }
     }
