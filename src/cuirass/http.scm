@@ -510,6 +510,7 @@ passed, only display JOBS targeting this SYSTEM."
      (string-append "Evaluation " (number->string evaluation-id)
                     " | " spec-name " | Dashboard")
      (evaluation-dashboard (db-get-evaluation evaluation-id)
+                           spec
                            systems
                            #:channels channels
                            #:checkouts checkouts

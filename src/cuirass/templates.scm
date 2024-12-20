@@ -2302,7 +2302,7 @@ text-dark d-flex position-absolute w-100"))
            (span (@ (class "oi oi-data-transfer-download pr-2")) "")
            (a (@ (href ,url)) "raw build log")))))
 
-(define* (evaluation-dashboard evaluation systems
+(define* (evaluation-dashboard evaluation spec systems
                                #:key
                                (checkouts (evaluation-checkouts evaluation))
                                channels
@@ -2374,6 +2374,9 @@ text-dark d-flex position-absolute w-100"))
                                          ""))
                              "#")))
                     "»")))))
+
+      ,(pull-request-info-box (specification-properties spec))
+
       (details
        (summary ,(format #f "Evaluation completed ~a."
                          (time->string time)))
