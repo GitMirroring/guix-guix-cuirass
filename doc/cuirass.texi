@@ -239,6 +239,15 @@ the lowest.
 Build every job for each system in this list.  By default only the
 current system is selected.
 
+@item @code{properties} (default: @code{'()})
+Arbitrary properties written as an association list (or ``alist''),
+which can be used to convey additional information about the
+specification.
+
+You can store any information you like in properties, but you must make
+sure that this is serializable.  For example, the properties alist
+cannot contain records.
+
 @end table
 @end deftp
 
@@ -1416,6 +1425,9 @@ the lowest.
 @item systems
 The systems for which build jobs must be evaluated, as a comma
 separated list.
+
+@item properties
+Arbitrary properties written as a Scheme association alist.
 
 @end table
 

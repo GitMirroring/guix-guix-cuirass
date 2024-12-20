@@ -76,7 +76,8 @@
     (list (email
            (from "from")
            (to "to")
-           (server (mailer)))))))
+           (server (mailer)))))
+   (properties '((test-spec? . #t)))))
 
 (define (make-dummy-instances fakesha1 fakesha2)
   (list
@@ -201,7 +202,9 @@ timestamp, checkouttime, evaltime) VALUES ('guix', 0, 0, 0, 0);")
              (build-outputs (specification-build-outputs spec)))
         (and (eq? (specification-name spec) 'guix)
              (equal? (map channel-name channels) '(guix my-channel))
-             (equal? (map build-output-job build-outputs) '("job"))))))
+             (equal? (map build-output-job build-outputs) '("job"))
+             (equal? (specification-properties spec)
+                     (specification-properties example-spec))))))
 
   (test-equal "db-add-evaluation"
     '(2 3)

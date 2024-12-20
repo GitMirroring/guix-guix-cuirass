@@ -50,6 +50,7 @@
             specification-notifications
             specification-systems
             specification-is-active?
+            specification-properties
 
             specification->sexp
             sexp->specification
@@ -166,7 +167,9 @@
   (systems            specification-systems ;list of strings
                       (default (list (%current-system))))
   (is-active?         specification-is-active? ;boolean
-                      (default #t)))
+                      (default #t))
+  (properties         specification-properties
+                      (default '())))
 
 (define (specification->sexp spec)
   "Return an sexp describing SPEC."

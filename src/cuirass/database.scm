@@ -575,7 +575,7 @@ RETURNING (specification, revision);"))
       (match (expect-one-row
               (exec-query/bind db "\
 INSERT INTO Specifications (name, build, channels, \
-build_outputs, notifications, period, priority, systems, is_active) \
+build_outputs, notifications, period, priority, systems, is_active, properties) \
   VALUES ("
                                (specification-name spec) ", "
                                (specification-build spec) ", "
@@ -586,7 +586,9 @@ build_outputs, notifications, period, priority, systems, is_active) \
                                (specification-priority spec) ", "
                                (specification-systems spec) ", "
                                (bool->int
-                                (specification-is-active? spec)) ")
+                                (specification-is-active? spec)) ", "
+                               (object->string
+                                (specification-properties spec)) ")
 ON CONFLICT(name) DO UPDATE
 SET build = " (specification-build spec) ",
 channels = " channels ",
@@ -594,7 +596,8 @@ build_outputs = " build-outputs ",
 notifications = " notifications ",
 period = " (specification-period spec) ",
 priority = " (specification-priority spec) ",
-systems = " (specification-systems spec)
+systems = " (specification-systems spec) ",
+properties = " (object->string (specification-properties spec))
 "RETURNING name;"))
         ((name) name)
         (else #f)))))
@@ -629,17 +632,17 @@ DELETE FROM Specifications WHERE name=" name ";")))
         ((rows  (if name
                     (exec-query/bind db "
 SELECT name, build, channels, build_outputs, notifications,\
-period, priority, systems, is_active \
+period, priority, systems, is_active, properties \
 FROM Specifications WHERE name =" name ";")
                     (exec-query db "
 SELECT name, build, channels, build_outputs, notifications,\
-period, priority, systems, is_active \
+period, priority, systems, is_active, properties \
 FROM Specifications ORDER BY name ASC;")))
          (specs '()))
       (match rows
         (() (reverse specs))
         (((name build channels build-outputs notifications
-                period priority systems is-active?)
+                period priority systems is-active? properties-text)
           . rest)
          (loop rest
                (let ((is-active?
@@ -663,7 +666,9 @@ FROM Specifications ORDER BY name ASC;")))
                        (period (string->number period))
                        (priority (string->number priority))
                        (systems (with-input-from-string systems read))
-                       (is-active? is-active?))
+                       (is-active? is-active?)
+                       (properties (call-with-input-string properties-text
+                                     read)))
                       specs)))))))))
 
 (define-enumeration evaluation-status

@@ -13,7 +13,8 @@ CREATE TABLE Specifications (
   period        INTEGER NOT NULL DEFAULT 0,
   priority      INTEGER NOT NULL DEFAULT 0,
   systems       TEXT NOT NULL,
-  is_active     INTEGER NOT NULL DEFAULT 1
+  is_active     INTEGER NOT NULL DEFAULT 1,
+  properties    TEXT NOT NULL DEFAULT '()'
 );
 
 CREATE TABLE Evaluations (
