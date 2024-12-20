@@ -1252,6 +1252,7 @@ return DEFAULT."
              (params (request-parameters request))
              (border-high (assq-ref params 'border-high))
              (border-low (assq-ref params 'border-low))
+             (spec (db-get-specification name))
              (evaluations (db-get-evaluations-build-summary name
                                                             %page-size
                                                             border-low
@@ -1270,6 +1271,8 @@ return DEFAULT."
                                 evaluations
                                 evaluation-id-min
                                 evaluation-id-max
+                                #:properties
+                                (specification-properties spec)
                                 #:active?
                                 active?
                                 #:absolute-summary

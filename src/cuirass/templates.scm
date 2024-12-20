@@ -1061,11 +1061,31 @@ of build ~a (~a)"
           (broken-evaluation-badge (build-summary-evaluation-id evaluation)
                                    status))))))
 
+(define (pull-request-info-box properties)
+  "Given PROPERTIES, the property alist of a specification, return SHTML
+giving information about the corresponding pull request, if any."
+  (if (assq-ref properties 'pull-request-url)
+      `(div (@ (class "alert alert-primary"))
+            "Jobset of "
+            (a (@ (href ,(assq-ref properties 'pull-request-url)))
+               "pull request "
+               (number->string (assq-ref properties 'pull-request-number)))
+            " of "
+            (a (@ (href
+                   ,(assq-ref properties
+                              'pull-request-target-repository-home-page)))
+               ,(symbol->string
+                 (assq-ref properties
+                           'pull-request-target-repository-name)))
+            ".")
+      ""))
+
 (define* (evaluation-info-table name evaluations id-min id-max
-                                #:key (active? #t)
+                                #:key (active? #t) (properties '())
                                 absolute-summary last-update-times)
   "Return HTML for the EVALUATION table NAME, a string.  ID-MIN and ID-MAX are
-global minimal and maximal id.
+global minimal and maximal id.  PROPERTIES is an a list of properties
+associated with specification NAME.
 
 Optionally, LAST-UPDATE-TIMES is a list of times at which the repositories of
 NAME have been checked; it is #f when that information is unavailable."
@@ -1098,6 +1118,8 @@ NAME have been checked; it is #f when that information is unavailable."
                  (i (@ (class "oi oi-rss text-warning py-1")
                        (aria-hidden "true"))
                     "")))))
+
+    ,(pull-request-info-box properties)
 
     ,(if active?
          (match last-update-times
