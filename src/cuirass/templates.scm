@@ -304,6 +304,9 @@ system whose names start with " (code "guile-") ":" (br)
           0
           (nearest-exact-integer (* 100 (/ succeeded total))))))
 
+  (define (pull-request? spec)
+    (assq-ref (specification-properties spec) 'pull-request-url))
+
   `((div (@ (class "d-flex flex-row mb-3"))
          (div (@ (class "lead mr-auto"))
               "Specifications")
@@ -378,7 +381,9 @@ system whose names start with " (code "guile-") ":" (br)
                  (lambda (spec)
                    `(tr
                      (td
-                      (@ (class "column-name"))
+                      (@ (class ,(if (pull-request? spec)
+                                     "text-secondary"
+                                     "text-primary")))
                       (a (@ (href "/jobset/"
                                   ,(uri-encode (symbol->string (specification-name spec)))))
                          ,(symbol->string (specification-name spec))))
