@@ -103,7 +103,7 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"1\",
+        \"iid\": 1,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
@@ -128,7 +128,7 @@
     \"object_attributes\": {
         \"action\": \"close\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"1\",
+        \"iid\": 1,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
@@ -512,10 +512,22 @@
                          (specification-channels spec)))))))
 
    (test-equal "/admin/gitlab/event creates a spec from a new merge request"
-     (specification-name gitlab-merge-request-spec)
+     (list (specification-name gitlab-merge-request-spec)
+           'project-name
+           "https://gitlab.instance.test/source-repo/project-name"
+           "https://gitlab.instance.test/source-repo/-/merge_requests/1"
+           1)
      (begin
        (http-post-json (test-cuirass-uri "/admin/gitlab/event") gitlab-merge-request-json-open)
-       (specification-name (db-get-specification (specification-name gitlab-merge-request-spec)))))
+       (let ((spec (db-get-specification
+                    (specification-name gitlab-merge-request-spec))))
+         (cons (specification-name spec)
+               (map (lambda (field)
+                      (assq-ref (specification-properties spec) field))
+                    '(pull-request-target-repository-name
+                      pull-request-target-repository-home-page
+                      pull-request-url
+                      pull-request-number))))))
 
    (test-equal "/admin/gitlab/event error when a merge request has already been created"
      400

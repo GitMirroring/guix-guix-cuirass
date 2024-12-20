@@ -142,4 +142,13 @@
              %default-channels))
      (priority priority)
      (period period)
-     (systems systems))))
+     (systems systems)
+     (properties
+      (let ((target (gitlab-merge-request-target merge-request)))
+        `((forge-type . gitlab)
+          (pull-request-url . ,(gitlab-merge-request-url merge-request))
+          (pull-request-number . ,(gitlab-merge-request-id merge-request))
+          (pull-request-target-repository-name
+           . ,(gitlab-project-name target))
+          (pull-request-target-repository-home-page
+           . ,(gitlab-project-home-page target))))))))
