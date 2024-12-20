@@ -38,7 +38,8 @@
   "{
     \"event_type\": \"merge_request\",
     \"project\": {
-        \"name\": \"project-name\"
+        \"name\": \"project-name\",
+        \"http_url\": \"https://gitlab.instance.test/source-repo\"
     },
     \"object_attributes\": {
         \"action\": \"open\",
@@ -48,7 +49,8 @@
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
             \"name\": \"test-project\"
-        }
+        },
+        \"url\": \"https://gitlab.instance.test/source-repo/-/merge_requests/1\"
     }
   }")
 

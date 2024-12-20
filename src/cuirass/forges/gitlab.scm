@@ -59,7 +59,8 @@
   gitlab-project?
   json->gitlab-project
   (name    gitlab-project-name "name"
-           string->symbol))
+           string->symbol)
+  (http-url gitlab-project-http-url "http_url"))
 
 (define-json-mapping <gitlab-merge-request>
   make-gitlab-merge-request
@@ -70,6 +71,7 @@
   (source          gitlab-merge-request-source "source"
                    json->gitlab-source)
   (id              gitlab-merge-request-id "iid")
+  (url             gitlab-merge-request-url)
   (cuirass-options gitlab-merge-request-cuirass-options "cuirass"
                    (lambda (v)
                      (if (unspecified? v)
