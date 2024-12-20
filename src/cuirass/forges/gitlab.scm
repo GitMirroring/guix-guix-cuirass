@@ -46,21 +46,15 @@
 ;;;
 ;;; Code:
 
-(define-json-mapping <gitlab-source>
-  make-gitlab-source
-  gitlab-source?
-  json->gitlab-source
-  (repo-url gitlab-source-repo-url "git_http_url")
-  (name     gitlab-source-name "name"
-            string->symbol))
-
 (define-json-mapping <gitlab-project>
   make-gitlab-project
   gitlab-project?
   json->gitlab-project
-  (name    gitlab-project-name "name"
-           string->symbol)
-  (http-url gitlab-project-http-url "http_url"))
+  (name            gitlab-project-name "name"
+                   string->symbol)
+  (home-page       gitlab-project-home-page "homepage")
+  (repository-url  gitlab-project-repository-url "git_http_url")
+  (http-url        gitlab-project-http-url "http_url"))
 
 (define-json-mapping <gitlab-merge-request>
   make-gitlab-merge-request
@@ -69,7 +63,7 @@
   (action          gitlab-merge-request-action "action")
   (source-branch   gitlab-merge-request-source-branch "source_branch")
   (source          gitlab-merge-request-source "source"
-                   json->gitlab-source)
+                   json->gitlab-project)
   (id              gitlab-merge-request-id "iid")
   (url             gitlab-merge-request-url)
   (cuirass-options gitlab-merge-request-cuirass-options "cuirass"
@@ -105,7 +99,7 @@
   "Returns a SPECIFICATION built out of a GITLAB-MERGE-REQUEST."
   (let* ((project-name (gitlab-project-name project))
          (source-branch (gitlab-merge-request-source-branch merge-request))
-         (source-url (gitlab-source-repo-url
+         (source-url (gitlab-project-repository-url
                       (gitlab-merge-request-source merge-request)))
          (id (gitlab-merge-request-id merge-request))
          (cuirass-options (gitlab-merge-request-cuirass-options merge-request))

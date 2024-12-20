@@ -48,6 +48,7 @@
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/fork-name\",
             \"name\": \"test-project\"
         },
         \"url\": \"https://gitlab.instance.test/source-repo/-/merge_requests/1\"
@@ -146,6 +147,7 @@
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/fork-name\",
             \"name\": \"test-project\"
         },
         \"cuirass\": {
