@@ -133,4 +133,14 @@
              %default-channels))
      (priority priority)
      (period period)
-     (systems systems))))
+     (systems systems)
+     (properties
+      (let ((repository (forgejo-repository-reference-repository
+                         (forgejo-pull-request-base pull-request))))
+        `((forge-type . forgejo)
+          (pull-request-url . ,(forgejo-pull-request-url pull-request))
+          (pull-request-number . ,(forgejo-pull-request-number pull-request))
+          (pull-request-target-repository-name
+           . ,(forgejo-repository-name repository))
+          (pull-request-target-repository-home-page
+           . ,(forgejo-repository-home-page repository))))))))

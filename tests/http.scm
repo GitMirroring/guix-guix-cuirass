@@ -153,6 +153,7 @@
     \"pull_request\": {
       \"number\": 1,
       \"state\": \"open\",
+      \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
       \"base\": {
         \"label\": \"base-label\",
         \"ref\": \"base-branch\",
@@ -546,12 +547,24 @@
                                     gitlab-merge-request-json-close)))
 
    (test-equal "/admin/forgejo/event creates a spec from a new pull request"
-     (specification-name forgejo-pull-request-specification)
+     (list (specification-name forgejo-pull-request-specification)
+           'project-name
+           "https://forgejo.instance.test/base-repo/project-name"
+           "https://forgejo.instance.test/base-repo/pulls/1"
+           1)
      (begin
        (http-post-json (test-cuirass-uri "/admin/forgejo/event")
                        forgejo-pull-request-json-open
                        '((x-forgejo-event . "pull_request")))
-       (specification-name (db-get-specification (specification-name forgejo-pull-request-specification)))))
+       (let ((spec (db-get-specification
+                    (specification-name forgejo-pull-request-specification))))
+         (cons (specification-name spec)
+               (map (lambda (field)
+                      (assq-ref (specification-properties spec) field))
+                    '(pull-request-target-repository-name
+                      pull-request-target-repository-home-page
+                      pull-request-url
+                      pull-request-number))))))
 
    (test-equal "/admin/forgejo/event error when a pull request has already been created"
      400
