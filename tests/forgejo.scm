@@ -40,6 +40,7 @@
     \"pull_request\": {
       \"number\": 1,
       \"state\": \"open\",
+      \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
       \"base\": {
         \"label\": \"base-label\",
         \"ref\": \"base-branch\",

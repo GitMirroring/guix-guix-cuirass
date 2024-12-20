@@ -68,6 +68,7 @@
   forgejo-pull-request?
   json->forgejo-pull-request
   (number  forgejo-pull-request-number "number")
+  (url     forgejo-pull-request-url)
   (base    forgejo-pull-request-base "base"
            json->forgejo-repository-reference)
   (head    forgejo-pull-request-head "head"
