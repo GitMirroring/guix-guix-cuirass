@@ -44,7 +44,7 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"1\",
+        \"iid\": 1,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
@@ -52,11 +52,11 @@
             \"name\": \"test-project\"
         },
         \"target\": {
-            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
-            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
+            \"git_http_url\": \"https://gitlab.instance.test/target-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/target-repo/project-name\",
             \"name\": \"project-name\"
         },
-        \"url\": \"https://gitlab.instance.test/source-repo/-/merge_requests/1\"
+        \"url\": \"https://gitlab.instance.test/target-repo/-/merge_requests/1\"
     }
   }")
 
@@ -69,16 +69,19 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"2\",
+        \"iid\": 2,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
             \"name\": \"test-project\"
         },
         \"target\": {
-            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"git_http_url\": \"https://gitlab.instance.test/target-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/target-repo/project-name\",
             \"name\": \"project-name\"
         },
+        \"url\": \"https://gitlab.instance.test/target-repo/-/merge_requests/2\",
         \"cuirass\": {
             \"period\": 25,
             \"priority\": 3,
@@ -104,16 +107,19 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"1\",
+        \"iid\": 1,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
             \"name\": \"test-project\"
         },
         \"target\": {
-            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"git_http_url\": \"https://gitlab.instance.test/target-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/target-repo/project-name\",
             \"name\": \"project-name\"
         },
+        \"url\": \"https://gitlab.instance.test/target-repo/-/merge_requests/1\",
         \"cuirass\": {
             \"build\": {
                 \"packages\": [
@@ -135,16 +141,19 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"1\",
+        \"iid\": 1,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
             \"name\": \"test-project\"
         },
         \"target\": {
-            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
+            \"git_http_url\": \"https://gitlab.instance.test/target-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/target-repo/project-name\",
             \"name\": \"project-name\"
         },
+        \"url\": \"https://gitlab.instance.test/target-repo/-/merge_requests/1\",
         \"cuirass\": {
             \"name_prefix\": \"prefix\"
         }
@@ -160,7 +169,7 @@
     \"object_attributes\": {
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
-        \"iid\": \"2\",
+        \"iid\": 2,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
@@ -168,10 +177,11 @@
             \"name\": \"test-project\"
         },
         \"target\": {
-            \"git_http_url\": \"https://gitlab.instance.test/source-repo/project-name.git\",
-            \"homepage\": \"https://gitlab.instance.test/source-repo/project-name\",
+            \"git_http_url\": \"https://gitlab.instance.test/target-repo/project-name.git\",
+            \"homepage\": \"https://gitlab.instance.test/target-repo/project-name\",
             \"name\": \"project-name\"
         },
+        \"url\": \"https://gitlab.instance.test/target-repo/-/merge_requests/2\",
         \"cuirass\": {
             \"period\": 25,
             \"priority\": 3,
@@ -201,7 +211,12 @@
             %default-channels))
     (priority %default-jobset-options-priority)
     (period %default-jobset-options-period)
-    (systems %default-jobset-options-systems))))
+    (systems %default-jobset-options-systems)
+    (properties '((forge-type . gitlab)
+                  (pull-request-url . "https://gitlab.instance.test/target-repo/-/merge_requests/1")
+                  (pull-request-number . 1)
+                  (pull-request-target-repository-name . project-name)
+                  (pull-request-target-repository-home-page . "https://gitlab.instance.test/target-repo/project-name"))))))
 
 (test-assert "custom-json"
   (specifications=?
@@ -221,7 +236,12 @@
     (priority 3)
     (period 25)
     (systems (list "x86_64-linux"
-                   "aarch64-linux")))))
+                   "aarch64-linux"))
+    (properties '((forge-type . gitlab)
+                  (pull-request-url . "https://gitlab.instance.test/target-repo/-/merge_requests/2")
+                  (pull-request-number . 2)
+                  (pull-request-target-repository-name . project-name)
+                  (pull-request-target-repository-home-page . "https://gitlab.instance.test/target-repo/project-name"))))))
 
 (test-assert "custom-json-multiple-packages"
   (specifications=?
@@ -240,7 +260,12 @@
             %default-channels))
     (priority %default-jobset-options-priority)
     (period %default-jobset-options-period)
-    (systems %default-jobset-options-systems))))
+    (systems %default-jobset-options-systems)
+    (properties '((forge-type . gitlab)
+                  (pull-request-url . "https://gitlab.instance.test/target-repo/-/merge_requests/1")
+                  (pull-request-number . 1)
+                  (pull-request-target-repository-name . project-name)
+                  (pull-request-target-repository-home-page . "https://gitlab.instance.test/target-repo/project-name"))))))
 
 (test-assert "custom-json-name-prefix"
   (specifications=?
@@ -259,7 +284,12 @@
             %default-channels))
     (priority %default-jobset-options-priority)
     (period %default-jobset-options-period)
-    (systems %default-jobset-options-systems))))
+    (systems %default-jobset-options-systems)
+    (properties '((forge-type . gitlab)
+                  (pull-request-url . "https://gitlab.instance.test/target-repo/-/merge_requests/1")
+                  (pull-request-number . 1)
+                  (pull-request-target-repository-name . project-name)
+                  (pull-request-target-repository-home-page . "https://gitlab.instance.test/target-repo/project-name"))))))
 
 (test-assert "custom-json-build-all"
   (specifications=?
@@ -279,4 +309,9 @@
     (priority 3)
     (period 25)
     (systems (list "x86_64-linux"
-                   "aarch64-linux")))))
+                   "aarch64-linux"))
+    (properties '((forge-type . gitlab)
+                  (pull-request-url . "https://gitlab.instance.test/target-repo/-/merge_requests/2")
+                  (pull-request-number . 2)
+                  (pull-request-target-repository-name . project-name)
+                  (pull-request-target-repository-home-page . "https://gitlab.instance.test/target-repo/project-name"))))))

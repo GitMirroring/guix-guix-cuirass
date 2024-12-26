@@ -148,4 +148,6 @@ Return the socket on success and #f on failure."
        (equal? (map channel-branch
                     (specification-channels spec1))
                (map channel-branch
-                    (specification-channels spec2)))))
+                    (specification-channels spec2)))
+       (equal? (specification-properties spec1)
+               (specification-properties spec2))))
