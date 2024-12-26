@@ -317,6 +317,8 @@ Hydra format."
    (string-append "Evaluation " (number->string id)
                   " | " specification)
    (evaluation-build-table evaluation
+                           #:properties
+                           (specification-properties specification*)
                            #:channels channels
                            #:checkouts checkouts
                            #:checkout-changes checkout-changes

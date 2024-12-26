@@ -1649,6 +1649,7 @@ the channel's URL."
 
 (define* (evaluation-build-table evaluation
                                  #:key
+                                 (properties '())
                                  channels
                                  (checkouts '())
                                  (checkout-changes '())
@@ -1678,6 +1679,8 @@ evaluation."
                              (seconds->string duration))))))
     ,(checkout-table checkouts channels
                      #:changes checkout-changes)
+
+    ,(pull-request-info-box properties)
 
     ,(let ((status (evaluation-summary-status evaluation)))
        (cond ((= status (evaluation-status started))
