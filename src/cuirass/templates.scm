@@ -1074,7 +1074,7 @@ giving information about the corresponding pull request, if any."
             "Jobset of "
             (a (@ (href ,(assq-ref properties 'pull-request-url)))
                "pull request "
-               (number->string (assq-ref properties 'pull-request-number)))
+               ,(number->string (assq-ref properties 'pull-request-number)))
             " of "
             (a (@ (href
                    ,(assq-ref properties
