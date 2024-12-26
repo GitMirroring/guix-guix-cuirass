@@ -381,11 +381,13 @@ system whose names start with " (code "guile-") ":" (br)
                  (lambda (spec)
                    `(tr
                      (td
-                      (@ (class ,(if (pull-request? spec)
-                                     "text-secondary"
-                                     "text-primary")))
+                      (@ (class "column-name"))
                       (a (@ (href "/jobset/"
-                                  ,(uri-encode (symbol->string (specification-name spec)))))
+                                  ,(uri-encode (symbol->string
+                                                (specification-name spec))))
+                            (class ,(if (pull-request? spec)
+                                        "text-secondary"
+                                        "text-primary")))
                          ,(symbol->string (specification-name spec))))
                      (td
                       (@ (class "column-build"))
