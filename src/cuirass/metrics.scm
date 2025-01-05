@@ -378,28 +378,34 @@ DELETE FROM Metrics WHERE type =" index " AND field = " name ";")))
 
 (define* (db-get-metrics-with-id id
                                  #:key
+                                 timestamp?
                                  limit
                                  (order "id DESC"))
-  "Return the metrics with the given ID.  If LIMIT is set, the resulting list
-if restricted to LIMIT records."
+  "Return the metrics with the given ID as a key/value alist or, when
+TIMESTAMP? is true, as a list of timestamp/key/value tuples.  If LIMIT is set,
+the resulting list is restricted to LIMIT records."
   (with-db-connection db
     (let* ((metric (find-metric id))
            (type (metric->type metric))
            (field-type (metric-field-type metric))
            (limit (or limit "ALL")))
-      (let ((query (format #f "SELECT field, value from Metrics
+      (let ((query (format #f "SELECT field, value, timestamp FROM Metrics
 WHERE type = :type ORDER BY ~a LIMIT ~a" order limit))
             (params `((#:type . ,type))))
         (let loop ((rows (exec-query/bind-params db query params))
                    (metrics '()))
           (match rows
             (() (reverse metrics))
-            (((field value) . rest)
+            (((field value timestamp) . rest)
              (let ((field (match field-type
                             ('int (string->number field))
                             (else field))))
                (loop rest
-                     `((,field . ,(locale-string->inexact value))
+                     `(,(if timestamp?
+                            `(,(string->number timestamp)
+                              ,field
+                              ,(locale-string->inexact value))
+                            `(,field . ,(locale-string->inexact value)))
                        ,@metrics))))))))))
 
 (define* (db-update-metric id #:optional field
