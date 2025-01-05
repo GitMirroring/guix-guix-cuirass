@@ -1,5 +1,5 @@
 ;;; base.scm -- Cuirass base module
-;;; Copyright © 2016-2019, 2022-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2016-2019, 2022-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2016, 2017 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2017, 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
 ;;; Copyright © 2017 Ricardo Wurmus <rekado@elephly.net>
@@ -1070,12 +1070,13 @@ one of the following symbols denoting the specific maintenance task requested:
     channel))
 
 (define (build-queue-cleaner period expiry)
-  (log-info "pending builds older than ~as will be canceled every ~as"
-            expiry period)
-  (let loop ()
-    (db-cancel-old-pending-builds expiry)
-    (sleep period)
-    (loop)))
+  (lambda ()
+    (log-info "pending builds older than ~as will be canceled every ~as"
+              expiry period)
+    (let loop ()
+      (db-cancel-old-pending-builds expiry)
+      (sleep period)
+      (loop))))
 
 (define* (spawn-build-queue-cleaner expiry #:optional (period (* 24 3600)))
   "Spawn an agent that periodically cancels pending builds that are more than
