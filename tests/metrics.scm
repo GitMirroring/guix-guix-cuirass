@@ -32,6 +32,10 @@
 (define yesterday
   (- today 86400))
 
+(define pending-builds-timestamp
+  (let ((time (current-time)))
+    (- time (modulo time %pending-builds-sampling-period))))
+
 (test-group-with-cleanup "database"
   (test-assert "db-init"
     (begin
@@ -99,28 +103,29 @@ nix_name, log, status, timestamp, starttime, stoptime) VALUES
       (db-get-metric 'builds-per-day yesterday)))
 
   (test-equal "pending-builds"
-    `((,today . 1.0))
+    `((,pending-builds-timestamp . 1.0))
     (begin
-      (db-update-metric 'pending-builds)
+      (db-update-metric 'pending-builds pending-builds-timestamp)
       (db-get-metrics-with-id 'pending-builds)))
 
   (test-equal "pending-builds-per-system"
-    `((,today "aarch64-linux" 1.0) (,today "x86_64-linux" 0.0))
+    `((,pending-builds-timestamp "aarch64-linux" 1.0)
+      (,pending-builds-timestamp "x86_64-linux" 0.0))
     (begin
       (db-update-metric 'pending-builds-per-system "x86_64-linux"
-                        #:timestamp today)
+                        #:timestamp pending-builds-timestamp)
       (db-update-metric 'pending-builds-per-system "aarch64-linux"
-                        #:timestamp today)
+                        #:timestamp pending-builds-timestamp)
       (db-get-metrics-with-id 'pending-builds-per-system
                               #:timestamp? #t)))
 
   (test-equal "pending-builds-per-system, aarch64-linux"
-    `((,today . 1.0))
+    `((,pending-builds-timestamp . 1.0))
     (db-get-metrics-with-id 'pending-builds-per-system
                             #:value "aarch64-linux"))
 
   (test-equal "pending-builds-per-system, x86_64-linux"
-    `((,today . 0.0))
+    `((,pending-builds-timestamp . 0.0))
     (db-get-metrics-with-id 'pending-builds-per-system
                             #:value "x86_64-linux"))
 
@@ -137,7 +142,7 @@ nix_name, log, status, timestamp, starttime, stoptime) VALUES
       (db-get-metrics-with-id 'percentage-failed-eval-per-spec)))
 
   (test-equal "db-update-metrics"
-    `((,today . 2.0))
+    `((,pending-builds-timestamp . 2.0))
     (begin
       (exec-query (%db) (format #f "\
 INSERT INTO Builds (id, derivation, evaluation, job_name, system,

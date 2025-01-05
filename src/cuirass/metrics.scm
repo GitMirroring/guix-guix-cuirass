@@ -39,6 +39,8 @@
             metric->type
             compute-metric
 
+            %pending-builds-sampling-period       ;for tests
+
             db-get-metric
             db-get-metrics-with-id
             db-update-metric
@@ -204,19 +206,25 @@ LEFT JOIN Builds as B
 ON E.id = B.evaluation and B.stoptime > 0
 GROUP BY E.id, E.evaltime;"))))
 
+(define %pending-builds-sampling-period
+  ;; Sampling period in seconds for the 'pending-builds' and
+  ;; 'pending-builds-per-system' metrics.  More precisely, any additional
+  ;; sample taken during that period overwrites the previous sample of that
+  ;; same period.
+  (* 6 3600))
+
+(define (timestamp period)
+  "Return a timestamp (seconds since the Epoch) rounded to the previous
+PERIOD."
+  (let ((now (time-second (current-time time-utc))))
+    (- now (modulo now period))))
+
 (define (db-previous-day-timestamp)
   "Return the timestamp of the previous day."
   (with-db-connection db
     (return-exact
      (exec-query
       db "SELECT extract(epoch from 'yesterday'::date);"))))
-
-(define (db-current-day-timestamp)
-  "Return the timestamp of the current day."
-  (with-db-connection db
-    (return-exact
-     (exec-query
-      db "SELECT extract(epoch from 'today'::date);"))))
 
 (define* (db-latest-evaluations #:key (days 3))
   "Return the successful evaluations added during the previous DAYS."
@@ -289,7 +297,7 @@ to_timestamp(stoptime)::date > 'today'::date - interval '1 day'"))))
    (metric
     (id 'pending-builds)
     (compute-proc (lambda (_) (db-pending-builds)))
-    (field-proc db-current-day-timestamp))
+    (field-proc (cut timestamp %pending-builds-sampling-period)))
 
    ;; New derivations per day.
    (metric
@@ -474,15 +482,14 @@ UPDATE SET value = " value ", timestamp = " timestamp ";"))
       (with-transaction db
         (db-update-metric 'builds-per-day)
         (db-update-metric 'new-derivations-per-day)
-        (db-update-metric 'pending-builds)
 
-        ;; Update per-system pending build metrics; use the today-at-midnight
-        ;; as the timestamp, just like for the 'pending-builds' metric.
-        (let* ((now (time-second (current-time time-utc)))
-               (today (- now (modulo now 86400))))
+        ;; Update per-system pending build metrics; use the same timestamp as
+        ;; for the 'pending-builds' metric.
+        (let ((time (timestamp %pending-builds-sampling-period)))
+          (db-update-metric 'pending-builds time)
           (for-each (lambda (system)
                       (db-update-metric 'pending-builds-per-system system
-                                        #:timestamp today))
+                                        #:timestamp time))
                     %cuirass-supported-systems))
 
         ;; Update specification related metrics.
