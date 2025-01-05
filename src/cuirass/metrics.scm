@@ -1,6 +1,6 @@
 ;;; metrics.scm -- Compute and store metrics.
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2024-2025 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -21,6 +21,7 @@
   #:use-module (cuirass database)
   #:use-module (cuirass logging)
   #:use-module (cuirass specification)
+  #:use-module ((guix packages) #:select (%cuirass-supported-systems))
   #:use-module (guix records)
   #:use-module (squee)
   #:use-module (srfi srfi-1)
@@ -122,12 +123,16 @@ to_timestamp(stoptime)::date = 'yesterday'::date;"))))
      (exec-query/bind db "SELECT COUNT(*) from Builds
 WHERE to_timestamp(timestamp)::date = 'yesterday'::date;"))))
 
-(define (db-pending-builds _)
-  "Return the current pending builds count."
+(define* (db-pending-builds #:optional system)
+  "Return the total number of pending builds; when SYSTEM is specified, return
+the number of pending builds for that system only."
   (with-db-connection db
     (return-exact
-     (exec-query/bind db "SELECT COUNT(*) from Builds
-WHERE status < 0;"))))
+     (if system
+         (exec-query/bind db "\
+SELECT COUNT(*) FROM Builds WHERE status < 0 AND system = " system ";")
+         (exec-query/bind db "\
+SELECT COUNT(*) FROM Builds WHERE status < 0;")))))
 
 (define* (db-percentage-failed-eval-per-spec spec #:key limit)
   "Return the failed evaluation percentage for SPEC.  If LIMIT is set, limit
@@ -283,7 +288,7 @@ to_timestamp(stoptime)::date > 'today'::date - interval '1 day'"))))
    ;; Pending builds count.
    (metric
     (id 'pending-builds)
-    (compute-proc db-pending-builds)
+    (compute-proc (lambda (_) (db-pending-builds)))
     (field-proc db-current-day-timestamp))
 
    ;; New derivations per day.
@@ -329,7 +334,12 @@ to_timestamp(stoptime)::date > 'today'::date - interval '1 day'"))))
    (metric
     (id 'builds-per-machine-per-day)
     (field-type 'string)
-    (compute-proc db-builds-count-per-machine))))
+    (compute-proc db-builds-count-per-machine))
+
+   (metric
+    (id 'pending-builds-per-system)
+    (field-type 'string)
+    (compute-proc db-pending-builds))))
 
 (define (metric->type metric)
   "Return the index of the given METRIC in %metrics list.  This index is used
@@ -465,6 +475,15 @@ UPDATE SET value = " value ", timestamp = " timestamp ";"))
         (db-update-metric 'builds-per-day)
         (db-update-metric 'new-derivations-per-day)
         (db-update-metric 'pending-builds)
+
+        ;; Update per-system pending build metrics; use the today-at-midnight
+        ;; as the timestamp, just like for the 'pending-builds' metric.
+        (let* ((now (time-second (current-time time-utc)))
+               (today (- now (modulo now 86400))))
+          (for-each (lambda (system)
+                      (db-update-metric 'pending-builds-per-system system
+                                        #:timestamp today))
+                    %cuirass-supported-systems))
 
         ;; Update specification related metrics.
         (for-each (lambda (spec)

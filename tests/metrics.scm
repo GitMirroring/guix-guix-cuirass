@@ -1,5 +1,6 @@
 ;;; metrics.scm - tests for the (cuirass metrics) module
 ;;; Copyright © 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
+;;; Copyright © 2025 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -73,16 +74,16 @@ INSERT INTO Workers (name, address, machine, systems, last_seen) VALUES
       (exec-query (%db) (format #f "\
 INSERT INTO Builds (id, derivation, evaluation, job_name, system,
 nix_name, log, status, timestamp, starttime, stoptime) VALUES
-(1, '/gnu/store/1.drv', 2, '', '', '', '', 0, ~a, ~a, ~a);\
+(1, '/gnu/store/1.drv', 2, '', 'x86_64-linux', '', '', 0, ~a, ~a, ~a);\
 " yesterday (+ yesterday 1600) (+ yesterday 2600)))
       (exec-query (%db) (format #f "\
 INSERT INTO Builds (id, derivation, evaluation, job_name, system,
 nix_name, log, status, timestamp, starttime, stoptime) VALUES
-(2, '/gnu/store/2.drv', 2, '', '', '', '', -2, 0, 0, 0);"))
+(2, '/gnu/store/2.drv', 2, '', 'aarch64-linux', '', '', -2, 0, 0, 0);"))
       (exec-query (%db) (format #f "\
 INSERT INTO Builds (id, derivation, evaluation, job_name, system,
 nix_name, log, status, timestamp, starttime, stoptime) VALUES
-(3, '/gnu/store/3.drv', 4, '', '', '', '', 0, 1600174451, 1600174451,
+(3, '/gnu/store/3.drv', 4, '', 'x86_64-linux', '', '', 0, 1600174451, 1600174451,
  1600174651);"))))
 
   (test-equal "average-eval-duration-per-spec"
@@ -102,6 +103,26 @@ nix_name, log, status, timestamp, starttime, stoptime) VALUES
     (begin
       (db-update-metric 'pending-builds)
       (db-get-metrics-with-id 'pending-builds)))
+
+  (test-equal "pending-builds-per-system"
+    `((,today "aarch64-linux" 1.0) (,today "x86_64-linux" 0.0))
+    (begin
+      (db-update-metric 'pending-builds-per-system "x86_64-linux"
+                        #:timestamp today)
+      (db-update-metric 'pending-builds-per-system "aarch64-linux"
+                        #:timestamp today)
+      (db-get-metrics-with-id 'pending-builds-per-system
+                              #:timestamp? #t)))
+
+  (test-equal "pending-builds-per-system, aarch64-linux"
+    `((,today . 1.0))
+    (db-get-metrics-with-id 'pending-builds-per-system
+                            #:value "aarch64-linux"))
+
+  (test-equal "pending-builds-per-system, x86_64-linux"
+    `((,today . 0.0))
+    (db-get-metrics-with-id 'pending-builds-per-system
+                            #:value "x86_64-linux"))
 
   (test-equal "new-derivations-per-day"
     `((,yesterday . 1.0))
