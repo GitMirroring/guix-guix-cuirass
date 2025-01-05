@@ -402,16 +402,16 @@ WHERE type = :type ORDER BY ~a LIMIT ~a" order limit))
                      `((,field . ,(locale-string->inexact value))
                        ,@metrics))))))))))
 
-(define* (db-update-metric id #:optional field)
-  "Compute and update the value of the metric ID in database.
+(define* (db-update-metric id #:optional field
+                           #:key
+                           (timestamp (time-second (current-time time-utc))))
+  "Compute and update the value of the metric ID in database with the given
+TIMESTAMP.
 
   FIELD is optional and can be the id of a database object such as an
 evaluation or a specification that the METRIC applies to.  If FIELD is not
 passed then the METRIC may provide a FIELD-PROC to compute it.  It is useful
 for periodical metrics for instance."
-  (define now
-    (time-second (current-time time-utc)))
-
   (with-db-connection db
     (let* ((metric (find-metric id))
            (field-proc (metric-field-proc metric))
@@ -425,9 +425,9 @@ for periodical metrics for instance."
 INSERT INTO Metrics (field, type, value, timestamp) VALUES ("
                              field ", " (metric->type metric) ", "
                              value ", "
-                             now ")
+                             timestamp ")
 ON CONFLICT ON CONSTRAINT metrics_pkey DO
-UPDATE SET value = " value ", timestamp = " now ";"))
+UPDATE SET value = " value ", timestamp = " timestamp ";"))
           (log-warning "failed to compute metric ~a (~a)"
                        (symbol->string id) field)))))
 
