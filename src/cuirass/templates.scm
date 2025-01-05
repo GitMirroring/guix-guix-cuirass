@@ -1,6 +1,6 @@
 ;;; templates.scm -- HTTP API
 ;;; Copyright © 2018 Tatiana Sholokhova <tanja201396@gmail.com>
-;;; Copyright © 2018-2021, 2023-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2018-2021, 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2019, 2020 Ricardo Wurmus <rekado@elephly.net>
 ;;; Copyright © 2020 Mathieu Othacehe <othacehe@gnu.org>
 ;;;
@@ -1941,6 +1941,13 @@ window.~a = new Chart\
 });" id id (string-replace-substring
             (scm->json-string chart) "\"" "'"))))))
 
+(define (bright-color str)
+  "Compute a bright color based on STR."
+  (let ((hash (string-hash str (expt 2 24))))
+    (if (or (< hash #x303030) (> hash #xd0d0d0))
+        (bright-color (string-append str "+"))
+        (format #f "#~6'0x" hash))))
+
 (define* (global-metrics-content #:key
                                  avg-eval-durations
                                  avg-eval-build-start-time
@@ -1949,6 +1956,7 @@ window.~a = new Chart\
                                  eval-completion-speed
                                  new-derivations-per-day
                                  pending-builds
+                                 pending-builds-per-system
                                  percentage-failed-eval)
   (define (avg-eval-duration-row . eval-durations)
     (let ((spec (match eval-durations
@@ -2094,13 +2102,18 @@ completed builds divided by the time required to build them.")
                          #:labels '("Completion speed")
                          #:colors (list "#3e95cd"))
       ,@(make-line-chart pending-builds-chart
-                         (list (builds->json-scm pending-builds))
+                         (cons (builds->json-scm pending-builds)
+                               (map builds->json-scm
+                                    pending-builds-per-system))
                          #:time-x-axes? #t
                          #:x-label "Day"
                          #:y-label "Builds"
                          #:title "Pending builds"
-                         #:labels '("Pending builds")
-                         #:colors (list "#3e95cd")))))
+                         #:legend? #t
+                         #:labels (cons "Total" %cuirass-supported-systems)
+                         #:colors (cons "#3e95cd"
+                                        (map bright-color
+                                             %cuirass-supported-systems))))))
 
 (define system->color-class
   (let ((alist (map cons

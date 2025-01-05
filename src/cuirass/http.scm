@@ -1,7 +1,7 @@
 ;;;; http.scm -- HTTP API
 ;;; Copyright © 2016 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2017, 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2018-2020, 2023-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2018-2020, 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;; Copyright © 2018 Tatiana Sholokhova <tanja201396@gmail.com>
 ;;; Copyright © 2019, 2020 Ricardo Wurmus <rekado@elephly.net>
@@ -363,6 +363,12 @@ Hydra format."
     #:pending-builds
     (db-get-metrics-with-id 'pending-builds
                             #:limit 100)
+    #:pending-builds-per-system
+    (map (lambda (system)
+           (db-get-metrics-with-id 'pending-builds-per-system
+                                   #:value system
+                                   #:limit 100))
+         %cuirass-supported-systems)
     #:percentage-failed-eval
     (list
      (db-get-metrics-with-id
