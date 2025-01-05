@@ -1887,6 +1887,7 @@ and BUILD-MAX are global minimal and maximal row identifiers."
                           #:key
                           (interpolation? #t)
                           (legend? #f)
+                          (tooltips? #f)
                           (time-x-axes? #f)
                           xaxes-labels
                           x-label
@@ -1929,7 +1930,7 @@ and BUILD-MAX are global minimal and maximal row identifiers."
                                                (data . ,dataset)))
                                            datasets labels colors)))))
                   (options . ((responsive . #t)
-                              (tooltips . ((enabled . #f)))
+                              (tooltips . ((enabled . ,tooltips?)))
                               (legend . ((display . ,legend?)))
                               (title . ((display . #f)
                                         (text . ,title)))
@@ -2109,6 +2110,7 @@ completed builds divided by the time required to build them.")
                          #:x-label "Day"
                          #:y-label "Builds"
                          #:title "Pending builds"
+                         #:tooltips? #t
                          #:legend? #t
                          #:labels (cons "Total" %cuirass-supported-systems)
                          #:colors (cons "#3e95cd"
