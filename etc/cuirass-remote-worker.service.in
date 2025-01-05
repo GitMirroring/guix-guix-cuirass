@@ -11,6 +11,7 @@ ExecStart=@guix_localstatedir@/guix/profiles/per-user/root/guix-profile/bin/cuir
     remote-worker --workers=2 --server=10.0.0.1:5555
 Environment= LC_ALL=en_US.UTF-8 \
     'GUIX_LOCPATH=@guix_localstatedir@/guix/profiles/per-user/root/guix-profile/lib/locale'
+Restart=always
 
 [Install]
 WantedBy=multi-user.target
