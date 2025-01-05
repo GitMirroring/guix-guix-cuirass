@@ -1,7 +1,7 @@
 ;;; database.scm -- store evaluation and build results
 ;;; Copyright © 2016, 2017 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2017, 2020 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2018, 2020, 2023-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2018, 2020, 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;; Copyright © 2018 Tatiana Sholokhova <tanja201396@gmail.com>
 ;;; Copyright © 2019, 2020 Ricardo Wurmus <rekado@elephly.net>
@@ -1202,7 +1202,7 @@ FROM
 AS deps
 WHERE deps.id = Builds.id"))))
       (unless (zero? rescheduled)
-        (log-info "rescheduled ~a builds with zero failed dependencies~%"
+        (log-info "rescheduled ~a builds with zero failed dependencies"
                   rescheduled)))))
 
 (define (db-register-builds builds specification)
