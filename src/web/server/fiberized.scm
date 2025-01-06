@@ -45,6 +45,9 @@
   #:use-module (ice-9 match)
   #:use-module (fibers)
   #:use-module (fibers channels)
+  #:use-module (fibers io-wakeup)
+  #:use-module (fibers operations)
+  #:use-module (fibers timers)
   #:use-module (cuirass logging)
   #:use-module (cuirass utils))
 
@@ -110,61 +113,82 @@
              (alist-cons 'content-length length
                          (strip-headers response))))
 
+(define (input-available? port timeout)
+  "Return true if input becomes available on PORT within TIMEOUT seconds,
+false otherwise."
+  (perform-operation
+   (choice-operation (wrap-operation (wait-until-port-readable-operation port)
+                                     (const #t))
+                     (wrap-operation (sleep-operation timeout)
+                                     (const #f)))))
+
+(define %client-socket-ttl
+  ;; Duration in seconds during which inactive client sockets are kept alive.
+  5)
+
 (define (client-loop client have-request)
+  (define (process-request client response-channel loop)
+    (call-with-values
+        (lambda ()
+          (catch #t
+            (lambda ()
+              (let* ((request (read-request client))
+                     (body (read-request-body request)))
+                (have-request response-channel request body)))
+            (lambda (key . args)
+              (display "While reading request:\n"
+                       (current-error-port))
+              (print-exception (current-error-port) #f key args)
+              (values (build-response #:version '(1 . 0) #:code 400
+                                      #:headers
+                                      '((content-length . 0)))
+                      #vu8()))))
+      (lambda (response body)
+        (match (assoc-ref (response-headers response) 'x-raw-file)
+          ((? string? file)
+           (non-blocking
+            (call-with-input-file file
+              (lambda (input)
+                (let* ((size     (stat:size (stat input)))
+                       (response (write-response
+                                  (with-content-length response size)
+                                  client))
+                       (output   (response-port response)))
+                  (setsockopt client SOL_SOCKET SO_SNDBUF
+                              (* 128 1024))
+                  (if (file-port? output)
+                      (sendfile output input size)
+                      (dump-port input output))
+                  (close-port output)
+                  (values))))))
+          (#f (begin
+                (write-response response client)
+                (when body
+                  (put-bytevector client body))
+                (force-output client))
+              (if (and (keep-alive? response)
+                       (not (eof-object? (peek-char client))))
+                  (loop)
+                  (close-port client)))))))
+
   ;; Always disable Nagle's algorithm, as we handle buffering
   ;; ourselves.
   (setsockopt client IPPROTO_TCP TCP_NODELAY 1)
   (setvbuf client 'block 1024)
+
   (catch #t
     (lambda ()
       (let ((response-channel (make-channel)))
         (let loop ()
-          (cond
-           ((eof-object? (lookahead-u8 client))
-            (close-port client))
-           (else
-            (call-with-values
-                (lambda ()
-                  (catch #t
-                    (lambda ()
-                      (let* ((request (read-request client))
-                             (body (read-request-body request)))
-                        (have-request response-channel request body)))
-                    (lambda (key . args)
-                      (display "While reading request:\n"
-                               (current-error-port))
-                      (print-exception (current-error-port) #f key args)
-                      (values (build-response #:version '(1 . 0) #:code 400
-                                              #:headers
-                                              '((content-length . 0)))
-                              #vu8()))))
-              (lambda (response body)
-                (match (assoc-ref (response-headers response) 'x-raw-file)
-                  ((? string? file)
-                   (non-blocking
-                    (call-with-input-file file
-                      (lambda (input)
-                        (let* ((size     (stat:size (stat input)))
-                               (response (write-response
-                                          (with-content-length response size)
-                                          client))
-                               (output   (response-port response)))
-                          (setsockopt client SOL_SOCKET SO_SNDBUF
-                                      (* 128 1024))
-                          (if (file-port? output)
-                              (sendfile output input size)
-                              (dump-port input output))
-                          (close-port output)
-                          (values))))))
-                  (#f (begin
-                        (write-response response client)
-                        (when body
-                          (put-bytevector client body))
-                        (force-output client))
-                      (if (and (keep-alive? response)
-                               (not (eof-object? (peek-char client))))
-                          (loop)
-                          (close-port client)))))))))))
+          ;; Wait for a limited amount of time on CLIENT; drop it when it's
+          ;; inactive, to avoid file descriptor leaks.
+          (if (input-available? client %client-socket-ttl)
+              (if (eof-object? (lookahead-u8 client))
+                  (close-port client)
+                  (process-request client response-channel loop))
+              (begin
+                (log-debug "dropping inactive client connection")
+                (close-port client))))))
     (lambda args
       ;; Ignore premature client disconnections.
       (unless (memv (system-error-errno args)
