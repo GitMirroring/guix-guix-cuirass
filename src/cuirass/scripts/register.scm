@@ -1,7 +1,7 @@
 ;;;; cuirass -- continuous integration tool
 ;;; Copyright © 2016 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2017 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2018, 2023-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2018, 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
 ;;;
 ;;; This file is part of Cuirass.
@@ -102,17 +102,8 @@
 ;; to the relevant actor.
 
 (define (open-bridge-socket)
-  (let ((sock (socket AF_UNIX
-                      (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
-                      0))
-        (file (%bridge-socket-file-name)))
-    (log-info "opening bridge socket at '~a'" file)
-    (mkdir-p (dirname file))
-    (chmod (dirname file) #o700)
-    (false-if-exception (delete-file file))
-    (bind sock AF_UNIX file)
-    (listen sock 64)
-    sock))
+  (log-info "opening bridge socket at '~a'" (%bridge-socket-file-name))
+  (open-unix-listening-socket (%bridge-socket-file-name)))
 
 (define (bridge channel                           ;currently unused
                 socket registry)

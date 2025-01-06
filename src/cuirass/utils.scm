@@ -1,5 +1,5 @@
 ;;; utils.scm -- helper procedures
-;;; Copyright © 2012-2013, 2016, 2018-2019, 2023-2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2012-2013, 2016, 2018-2019, 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;; Copyright © 2015 David Thompson <davet@gnu.org>
 ;;; Copyright © 2016 Mathieu Lirzin <mthl@gnu.org>
 ;;; Copyright © 2018 Clément Lassieur <clement@lassieur.org>
@@ -30,6 +30,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-71)
+  #:autoload   (guix build utils) (mkdir-p)
   #:autoload   (guix i18n) (G_)
   #:autoload   (guix ui) (leave)
   #:use-module (fibers)
@@ -56,6 +57,7 @@
             call-with-time
             with-timing-check
             gather-user-privileges
+            open-unix-listening-socket
 
             atomic-box-fetch-and-increment!
             atomic-box-fetch-and-decrement!))
@@ -309,6 +311,19 @@ seconds (60 seconds by default)."
     (lambda (key proc message args . rest)
       (leave (G_ "user '~a' not found: ~a~%")
              user (apply format #f message args)))))
+
+(define (open-unix-listening-socket file)
+  "Open a Unix-domain server socket listening on FILE and return it.  Create
+its parent directory if needed and make it #o700."
+  (let ((sock (socket AF_UNIX
+                      (logior SOCK_STREAM SOCK_NONBLOCK SOCK_CLOEXEC)
+                      0)))
+    (mkdir-p (dirname file))
+    (chmod (dirname file) #o700)
+    (false-if-exception (delete-file file))
+    (bind sock AF_UNIX file)
+    (listen sock 64)
+    sock))
 
 
 ;;;
