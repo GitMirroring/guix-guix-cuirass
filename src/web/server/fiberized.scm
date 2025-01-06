@@ -208,7 +208,16 @@ false otherwise."
       (#(response body)
        (values response body))))
   (let loop ()
-    (match (accept socket (logior SOCK_NONBLOCK SOCK_CLOEXEC))
+    (match (catch 'system-error
+             (lambda ()
+               (accept socket (logior SOCK_NONBLOCK SOCK_CLOEXEC)))
+             (lambda args
+               ;; This may be EMFILE or similar.  At this point, little can be
+               ;; done so exit.
+               (let ((errno (system-error-errno args)))
+                 (log-error "could not accept connection: ~a; exiting"
+                            (strerror errno))
+                 (primitive-exit 1))))
       ((client . sockaddr)
        (spawn-fiber (lambda () (client-loop client have-request))
                     #:parallel? #t)
