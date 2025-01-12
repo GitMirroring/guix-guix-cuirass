@@ -2330,7 +2330,7 @@ UPDATE Builds SET status = " (build-status canceled) "
  WHERE status = " (build-status scheduled) "
    AND timestamp < (extract (epoch from now())::int - " age ");")))
       (unless (zero? canceled)
-        (log-info "canceled ~a pending builds submitted more than ~as ago"
+        (log-info "canceled ~a pending builds scheduled more than ~as ago"
                   canceled age)))))
 
 (define (db-remove-workers names)
