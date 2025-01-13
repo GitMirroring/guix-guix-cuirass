@@ -488,6 +488,9 @@ UPDATE SET value = " value ", timestamp = " timestamp ";"))
         (let ((time (timestamp %pending-builds-sampling-period)))
           (db-update-metric 'pending-builds time)
           (for-each (lambda (system)
+                      ;; 'field' being the primary key for the 'Metrics'
+                      ;; table, this only retains one value per system.
+                      ;; TODO: Adjust to keep a history of values per system.
                       (db-update-metric 'pending-builds-per-system system
                                         #:timestamp time))
                     %cuirass-supported-systems))
