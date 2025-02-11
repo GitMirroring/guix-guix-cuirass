@@ -17,6 +17,7 @@
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
 (define-module (cuirass forges)
+  #:use-module ((guix utils) #:select (%current-system))
   #:use-module (cuirass specification)
   #:use-module (json)
   #:use-module (ice-9 match)
@@ -48,7 +49,7 @@
 
 ;; Default target systems for jobsets created using a forge module.
 (define %default-jobset-options-systems
-  (list "x86_64-linux"))
+  (list (%current-system)))
 
 ;; This mapping defines a specific JSON dictionary used for tweaking Cuirass
 ;; options. It is not included in the JSON data sent by default by Gitlab and
