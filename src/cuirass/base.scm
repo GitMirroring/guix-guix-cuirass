@@ -871,7 +871,7 @@ notification subscriptions."
 
 (define* (jobset-monitor channel spec
                          #:key (polling-period 60)
-                         update-service evaluator)
+                         update-service evaluator event-log)
   (define name (specification-name spec))
 
   (lambda ()
@@ -984,7 +984,8 @@ notification subscriptions."
 
 (define* (spawn-jobset-monitor spec
                                #:key (polling-period 60)
-                               update-service evaluator)
+                               update-service evaluator
+                               event-log)
   "Spawn an actor responsible for monitoring the jobset corresponding to SPEC,
 a <specification> record, and return it.  The actor will send messages to
 UPDATE-SERVICE anytime it needs Guix channels to be updated, at most every
@@ -993,7 +994,8 @@ POLLING-PERIOD seconds."
     (spawn-fiber (jobset-monitor channel spec
                                  #:update-service update-service
                                  #:evaluator evaluator
-                                 #:polling-period polling-period))
+                                 #:polling-period polling-period
+                                 #:event-log event-log))
     channel))
 
 
@@ -1042,7 +1044,8 @@ POLLING-PERIOD seconds."
                                                   #:update-service
                                                   update-service
                                                   #:evaluator evaluator
-                                                  #:polling-period period))
+                                                  #:polling-period period
+                                                  #:event-log event-log))
                    (name (specification-name spec)))
               (log-info "registering new jobset '~a'" name)
               (put-message event-log
