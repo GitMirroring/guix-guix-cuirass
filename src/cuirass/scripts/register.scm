@@ -278,7 +278,8 @@
                           (evaluator (spawn-jobset-evaluator
                                       #:max-parallel-evaluations
                                       max-parallel-evaluations
-                                      #:builder builder))
+                                      #:builder builder
+                                      #:event-log event-log-service))
                           (update-service (spawn-channel-update-service)))
                      (clear-build-queue)
 
