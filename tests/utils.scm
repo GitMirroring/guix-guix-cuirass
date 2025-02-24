@@ -83,4 +83,21 @@
            (const 42)))))
    #:to 'value))
 
+(test-equal "ring-buffer->list 1 element"
+  '(el)
+  (let ((buffer (ring-buffer 5)))
+    (ring-buffer->list (ring-buffer-insert 'el buffer))))
+
+(test-equal "ring-buffer->list empty buffer"
+  '()
+  (ring-buffer->list (ring-buffer 5)))
+
+(test-equal "ring-buffer->list full"
+  '(9 8 7 6 5)
+  (ring-buffer->list (fold
+                      (lambda (e r)
+                        (pk 'r (ring-buffer-insert e r)))
+                      (ring-buffer 5)
+                      (iota 10))))
+
 (test-end)

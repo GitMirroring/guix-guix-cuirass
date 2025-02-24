@@ -28,6 +28,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-19)
   #:use-module (srfi srfi-71)
   #:autoload   (guix build utils) (mkdir-p)
@@ -60,7 +61,15 @@
             open-unix-listening-socket
 
             atomic-box-fetch-and-increment!
-            atomic-box-fetch-and-decrement!))
+            atomic-box-fetch-and-decrement!
+
+            ring-buffer
+            ring-buffer-head
+            ring-buffer-head-length
+            ring-buffer-limit
+            ring-buffer-rear
+            ring-buffer-insert
+            ring-buffer->list))
 
 (define-exception-type &cuirass-assertion-failure &assertion-failure
   make-cuirass-assertion-failure
@@ -347,3 +356,59 @@ and store the result inside the BOX."
 (define (atomic-box-fetch-and-decrement! box)
   "Atomically decrement the value of the integer stored inside the given BOX."
   (atomic-box-fetch-and-update! box 1-))
+
+;;;
+;;; Ring buffer implementation. Copied from GNU Shepherd.
+;;;
+
+;; Helper function needed by ring-buffer->list.
+(define (at-most max-length lst)
+  "If @var{lst} is shorter than @var{max-length}, return it and the empty list;
+otherwise return its @var{max-length} first elements and its tail."
+  (let loop ((len 0)
+             (lst lst)
+             (result '()))
+    (match lst
+      (()
+       (values (reverse result) '()))
+      ((head . tail)
+       (if (>= len max-length)
+           (values (reverse result) lst)
+           (loop (+ 1 len) tail (cons head result)))))))
+
+;; The poor developer's persistent "ring buffer": it holds between N and 2N
+;; elements, but has O(1) insertion.
+(define-record-type <ring-buffer>
+  (%ring-buffer limit front-length front rear)
+  ring-buffer?
+  (limit         ring-buffer-limit)
+  (front-length  ring-buffer-front-length)
+  (front         ring-buffer-front)
+  (rear          ring-buffer-rear))
+
+(define (ring-buffer size)
+  "Return an ring buffer that can hold @var{size} elements."
+  (%ring-buffer size 0 '() '()))
+
+(define-inlinable (ring-buffer-insert element buffer)
+  "Insert @var{element} to the front of @var{buffer}.  If @var{buffer} is
+already full, its oldest element is removed."
+  (match buffer
+    (($ <ring-buffer> limit front-length front rear)
+     (if (< front-length limit)
+         (let ((front-length (+ 1 front-length)))
+           (%ring-buffer limit front-length
+                         (cons element front)
+                         (if (= limit front-length)
+                             '()
+                             rear)))
+         (%ring-buffer limit 1
+                       (list element) front)))))
+
+(define (ring-buffer->list buffer)
+  "Convert @var{buffer} into a list."
+  (match buffer
+    (($ <ring-buffer> limit front-length front rear)
+     (if (= limit front-length)
+         front
+         (append front (at-most (- limit front-length) rear))))))
