@@ -1,6 +1,6 @@
 ;;; remote-server.scm -- Remote build server.
 ;;; Copyright © 2020, 2021 Mathieu Othacehe <othacehe@gnu.org>
-;;; Copyright © 2023, 2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2023-2025 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -20,7 +20,8 @@
 (define-module (cuirass scripts remote-server)
   #:autoload   (cuirass base) (read-parameters
                                set-build-successful!
-                               spawn-build-maintainer)
+                               spawn-build-maintainer
+                               %remote-server-socket-file-name)
   #:use-module (cuirass config)
   #:use-module (cuirass database)
   #:use-module (cuirass logging)
@@ -86,6 +87,10 @@
   (make-parameter #f))
 
 (define %publish-port
+  (make-parameter #f))
+
+(define %notification-socket-pool
+  ;; Pool of sockets connected to 'cuirass register'.
   (make-parameter #f))
 
 (define service-name
@@ -288,6 +293,22 @@ signing key for URL is not authorized."
                         #t))))
              outputs))))
 
+(define (send-build-status-change-notification drv status)
+  "Send a notification to 'cuirass register' that the status of DRV changed to
+STATUS."
+  (with-resource-from-pool (%notification-socket-pool) sock
+    (write `(build-status-change ,drv ,status) sock)
+    (newline sock)))
+
+(define* (update-build-status drv status
+                              #:key log-file)
+  "Change the status of DRV to STATUS, both in the database and by sending a
+notification to 'cuirass register'."
+  (if (= (build-status succeeded) status)
+      (set-build-successful! drv)
+      (db-update-build-status! drv status #:log-file log-file))
+  (send-build-status-change-notification drv status))
+
 (define* (run-fetch message)
   "Read MESSAGE and download the corresponding build outputs.  If
 %CACHE-DIRECTORY is set, download the matching NAR and NARINFO files in this
@@ -311,15 +332,15 @@ directory."
              (add-to-store drv outputs url))
            (begin
              (log-info "build succeeded: '~a'" drv)
-             (set-build-successful! drv))
+             (update-build-status drv (build-status succeeded)))
            (begin
              (log-error "failed to retrieve output of \
 successful build '~a'; rescheduling"
                         drv)
-             (db-update-build-status! drv (build-status scheduled))))))
+             (update-build-status drv (build-status scheduled))))))
     (('build-failed ('drv drv) ('url url) _ ...)
      (log-info "build failed: '~a'" drv)
-     (db-update-build-status! drv (build-status failed)))))
+     (update-build-status drv (build-status failed)))))
 
 (define (fetch-worker channel max-parallel-downloads)
   (define queue-size
@@ -529,7 +550,7 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                                        ('dependency dependency) _ ...)
              (log-info "build failed: dependency '~a' of '~a'"
                        dependency drv)
-             (db-update-build-status! drv (build-status failed-dependency))
+             (update-build-status drv (build-status failed-dependency))
              (put-message build-maintainer 'failed-dependency) ;mark 'failed-dependency' builds
              (let ((parent (db-get-build drv)))
                (when parent
@@ -567,7 +588,7 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                                     (build-id build)
                                     derivation (build-system build)))
                        (db-update-build-worker! derivation name)
-                       (db-update-build-status! derivation (build-status submitted))
+                       (update-build-status derivation (build-status submitted))
                        (catch 'zmq-error
                          (lambda ()
                            (reply-worker
@@ -583,7 +604,7 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                                       (worker-name worker)
                                       (worker-address worker)
                                       message)
-                           (db-update-build-status! derivation
+                           (update-build-status derivation
                                                     (build-status scheduled)))))
                      (begin
                        (when worker
@@ -605,8 +626,8 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                            (worker-name worker)
                            drv))
                (db-update-build-worker! drv name)
-               (db-update-build-status! drv (build-status started)
-                                        #:log-file log-file)))
+               (update-build-status drv (build-status started)
+                                    #:log-file log-file)))
             (`(build-rejected (drv ,drv) (worker ,name))
              ;; Worker rejected the build, which might be either because the
              ;; derivation is unavailable or because of a transient error.  In
@@ -619,11 +640,11 @@ Use WORKER-DIRECTORY to maintain the list of active workers."
                  (begin
                    (log-warning "~a: build rejected: ~a; rescheduling"
                                 name drv)
-                   (db-update-build-status! drv (build-status scheduled)))
+                   (update-build-status drv (build-status scheduled)))
                  (begin
                    (log-warning "~a: build rejected: ~a; canceling"
                                 name drv)
-                   (db-update-build-status! drv (build-status canceled)))))
+                   (update-build-status drv (build-status canceled)))))
             (_
              (log-warning "ignoring unrecognized message: ~s" command)))))
 
@@ -698,6 +719,15 @@ exiting."
     (lambda (signum)
       (terminate-helper-processes)
       (primitive-exit 1))))
+
+(define (open-build-notification-socket)
+  "Return a socket connected to the 'cuirass register' process, used to send
+status updates."
+  (let ((sock (socket AF_UNIX
+                      (logior SOCK_STREAM SOCK_CLOEXEC SOCK_NONBLOCK)
+                      0)))
+    (connect sock AF_UNIX (%remote-server-socket-file-name))
+    sock))
 
 (define (cuirass-remote-server args)
   (signal-handler)
@@ -793,24 +823,30 @@ exiting."
 
         (run-fibers
          (lambda ()
-           (with-database
-             (receive-logs log-port (%cache-directory))
-             (spawn-notification-fiber)
-             (spawn-build-log-cleaner (assoc-ref opts 'build-log-expiry))
+           (parameterize ((%notification-socket-pool
+                           (make-resource-pool
+                            (map (lambda (i)
+                                   (open-build-notification-socket))
+                                 (iota 8))
+                            'notification-socket)))
+             (with-database
+               (receive-logs log-port (%cache-directory))
+               (spawn-notification-fiber)
+               (spawn-build-log-cleaner (assoc-ref opts 'build-log-expiry))
 
-             (let ((fetch-worker (spawn-fetch-worker))
-                   (worker-directory (spawn-worker-directory)))
-               (catch 'zmq-error
-                 (lambda ()
-                   (serve-build-requests backend-port
-                                         fetch-worker
-                                         worker-directory
-                                         #:build-maintainer
-                                         (spawn-build-maintainer)))
-                 (lambda (key errno message . _)
-                   (log-error (G_ "ZeroMQ error in build server: ~a")
-                              message)
-                   (terminate-helper-processes)
-                   (primitive-exit 1))))))
+               (let ((fetch-worker (spawn-fetch-worker))
+                     (worker-directory (spawn-worker-directory)))
+                 (catch 'zmq-error
+                   (lambda ()
+                     (serve-build-requests backend-port
+                                           fetch-worker
+                                           worker-directory
+                                           #:build-maintainer
+                                           (spawn-build-maintainer)))
+                   (lambda (key errno message . _)
+                     (log-error (G_ "ZeroMQ error in build server: ~a")
+                                message)
+                     (terminate-helper-processes)
+                     (primitive-exit 1)))))))
          #:hz 0
          #:parallelism (min 8 (current-processor-count)))))))

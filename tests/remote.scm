@@ -29,6 +29,8 @@
                                  symbol))))
              (cuirass specification)
              ((cuirass remote) #:select (worker-systems))
+             ((cuirass base) #:select (%remote-server-socket-file-name
+                                       spawn-remote-builder))
              (gnu packages base)
              (guix build utils)
              (guix channels)
@@ -39,6 +41,7 @@
              ((guix store) #:hide (build))
              ((guix utils) #:select (%current-system))
              (tests common)
+             (fibers)
              (squee)
              (simple-zmq)
              ((zlib) #:select (call-with-gzip-input-port))
@@ -57,6 +60,9 @@
 (define worker
   (make-parameter #f))
 
+(define notification-server
+  (make-parameter #f))
+
 (define (start-worker)
   (setenv "REQUEST_PERIOD" "1")
   (setenv "CUIRASS_LOGGING_LEVEL" "debug")
@@ -67,10 +73,12 @@
                    "--public-key=tests/signing-key.pub")
                  #:search-path? #t)))
 
+(define (terminate-process pid)
+  (kill pid SIGINT)
+  (waitpid pid))
+
 (define (stop-worker)
-  (let ((worker (worker)))
-    (kill worker SIGINT)
-    (waitpid worker)))
+  (terminate-process (worker)))
 
 (define (start-server)
   (mkdir-p "tests/cache")
@@ -85,9 +93,40 @@
                  #:search-path? #t)))
 
 (define (stop-server)
-  (let ((server (server)))
-    (kill server SIGINT)
-    (waitpid server)))
+  (terminate-process (server)))
+
+(define (start-notification-server)
+  ;; Spawn the notification server that normally runs as part of 'cuirass
+  ;; register', and which 'cuirass remote-server' connects to.  Do so in a
+  ;; separate process because 'run-fibers' installs suspendable ports, which
+  ;; this process may not be able to deal with.
+  (false-if-exception (delete-file (%remote-server-socket-file-name)))
+  (let ((pid (spawn "guile"
+                    (list "guile" "-c"
+                          (object->string
+                           '(begin
+                              (use-modules (cuirass base) (fibers))
+
+                              (setvbuf (current-output-port) 'none)
+                              (setvbuf (current-error-port) 'none)
+                              (run-fibers
+                               (lambda ()
+                                 (spawn-remote-builder)
+                                 (sleep 120))     ;wait
+                               #:drain? #t)))))))
+    ;; Wait until this process is accepting connections.
+    (let ((sock (socket AF_UNIX (logior SOCK_CLOEXEC SOCK_STREAM) 0)))
+      (let loop ()
+        (unless (false-if-exception
+                 (connect sock AF_UNIX (%remote-server-socket-file-name)))
+          (usleep 500000)
+          (loop)))
+      (close-port sock))
+
+    (notification-server pid)))
+
+(define (stop-notification-server)
+  (terminate-process (notification-server)))
 
 (define* (dummy-drv #:optional sleep #:key (name "foo") dependency message)
   (let ((dependency (and=> dependency read-derivation-from-file)))
@@ -185,6 +224,7 @@
 
   (test-assert "remote-server"
     (begin
+      (start-notification-server)
       (start-server)
       #t))
 
@@ -384,4 +424,5 @@ Failing dependency ~s.\n"
   (test-assert "clean-up"
     (begin
       (stop-worker)
-      (stop-server))))
+      (stop-server)
+      (stop-notification-server))))

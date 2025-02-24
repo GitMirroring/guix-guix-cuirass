@@ -90,6 +90,7 @@
             ;; Parameters.
             %bridge-socket-file-name
             open-bridge-connection
+            %remote-server-socket-file-name
             %package-cachedir
             %fallback?))
 
@@ -166,6 +167,8 @@
                       (string-append (%cuirass-state-directory) "/run"))))
 
 (define %bridge-socket-file-name
+  ;; Socket 'cuirass register' listens to, allowing 'cuirass web' to connect
+  ;; to it.
   (make-parameter (string-append (%cuirass-run-state-directory)
                                  "/cuirass/bridge")))
 
@@ -177,6 +180,12 @@ socket."
                       0)))
     (connect sock AF_UNIX file)
     sock))
+
+(define %remote-server-socket-file-name
+  ;; Socket 'cuirass register' listens to, allowing 'cuirass remote-server' to
+  ;; connect to it.
+  (make-parameter (string-append (%cuirass-run-state-directory)
+                                 "/cuirass/remote-builds")))
 
 
 ;;;
@@ -456,22 +465,56 @@ by handing them to the local build daemon."
     (spawn-fiber (local-builder channel))
     channel))
 
-(define (remote-builder channel)
+(define (remote-builder-listener socket channel)
+  "Spawn a server that accepts connections on SOCKET and forwards messages it
+reads to CHANNEL."
+  (define (serve-client client)
+    (let loop ()
+      (match (read client)
+        ((? eof-object?)
+         (log-info "terminating remote server client connection on EOF"))
+        (message
+         (put-message channel message)
+         (loop)))))
+
+  (lambda ()
+    (let loop ()
+      (match (accept socket (logior SOCK_NONBLOCK SOCK_CLOEXEC))
+        ((connection . peer)
+         (spawn-fiber (lambda ()
+                        (log-info "remote builder accepted connection: ~s"
+                                  connection)
+                        (serve-client connection)))
+         (loop))))))
+
+(define (remote-builder channel socket)
+  "Spawn a remote builder that accepts messages on CHANNEL and receives
+notifications from 'cuirass remote-server' over SOCKET."
   (lambda ()
     (log-info "builds will be delegated to 'cuirass remote-server'")
+    (spawn-fiber (remote-builder-listener socket channel))
+
     (let loop ()
       (match (get-message channel)
         (`(build ,derivations)
          ;; Currently there's nothing to do here: 'cuirass remote-server'
          ;; periodically calls 'db-get-pending-build'.
          ;; TODO: Push notifications to 'remote-server' instead.
-         (log-info "~a pending derivation builds" (length derivations))))
+         (log-info "~a pending derivation builds" (length derivations)))
+        (`(build-status-change ,derivation ,status)
+         ;; TODO: Handle database operations, notifications, etc. from here.
+         (log-info "status of '~a' changed to ~a" derivation status)))
       (loop))))
 
 (define (spawn-remote-builder)
-  "Spawn a build actor that performs builds using \"remote workers\"."
-  (let ((channel (make-channel)))
-    (spawn-fiber (remote-builder channel))
+  "Spawn a build actor that performs builds using \"remote workers\".  Return
+once ready to listen for incoming connections from 'cuirass remote-server'."
+  (log-info "listening for 'cuirass remote-server' notifications on '~a'"
+            (%remote-server-socket-file-name))
+  (let ((channel (make-channel))
+        (socket (open-unix-listening-socket
+                 (%remote-server-socket-file-name))))
+    (spawn-fiber (remote-builder channel socket))
     channel))
 
 
