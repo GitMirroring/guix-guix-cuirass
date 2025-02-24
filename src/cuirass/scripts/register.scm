@@ -302,6 +302,7 @@
                      (let ((registry (spawn-jobset-registry
                                       #:update-service update-service
                                       #:evaluator evaluator
+                                      #:event-log event-log-service
                                       #:polling-period interval)))
                        ;; Spawn the bridge through which other 'cuirass'
                        ;; processes, such as 'cuirass web', may talk to the

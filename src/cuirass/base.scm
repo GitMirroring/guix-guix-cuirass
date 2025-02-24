@@ -1003,7 +1003,8 @@ POLLING-PERIOD seconds."
 
 (define* (jobset-registry channel
                           #:key (polling-period 60)
-                          update-service evaluator)
+                          update-service evaluator
+                          event-log)
   (lambda ()
     (spawn-fiber
      (lambda ()
@@ -1027,6 +1028,8 @@ POLLING-PERIOD seconds."
              (#f
               (log-error "cannot update non-existent spec '~s'" name))
              ((_ . monitor)
+              (put-message event-log
+                           `(new-event (jobset-updated ,spec)))
               (put-message monitor `(update-spec ,spec)))))
          (loop registry))
         (`(register ,spec)
@@ -1042,6 +1045,8 @@ POLLING-PERIOD seconds."
                                                   #:polling-period period))
                    (name (specification-name spec)))
               (log-info "registering new jobset '~a'" name)
+              (put-message event-log
+                           `(new-event (jobset-registered ,spec)))
               (loop (vhash-consq name monitor
                                  registry))))
            ((_ . monitor)
@@ -1050,13 +1055,15 @@ POLLING-PERIOD seconds."
             (loop registry))))))))
 
 (define* (spawn-jobset-registry #:key (polling-period 60)
-                                 update-service evaluator)
+                                 update-service evaluator
+                                 event-log)
   "Spawn a jobset registry.  In turn, the registry creates a new jobset
 monitoring actor for each 'register' message it receives."
   (let ((channel (make-channel)))
     (spawn-fiber (jobset-registry channel
                                   #:update-service update-service
                                   #:evaluator evaluator
+                                  #:event-log event-log
                                   #:polling-period polling-period))
     channel))
 
