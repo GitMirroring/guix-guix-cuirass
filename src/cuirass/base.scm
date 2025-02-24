@@ -73,6 +73,7 @@
             spawn-remote-builder
             spawn-channel-update-service
             spawn-jobset-evaluator
+            spawn-event-log-service
             spawn-jobset-registry
             spawn-gc-root-cleaner
             spawn-build-maintainer
@@ -113,7 +114,11 @@
 ;;;    'guix-daemon' process, while the remote build delegates builds to
 ;;;    'cuirass remote-server'.
 ;;;
-;;;  - Each jobset as an associated "monitor"; it requests channel updates,
+;;;  - The "event-log" agent receives events from the different agents. It
+;;;    also dispatches these events to the agents which subscribed to event
+;;;    notification.
+;;;
+;;;  - Each jobset has an associated "monitor"; it requests channel updates,
 ;;;    evaluations, and builds to the actors above.  It also receives requests
 ;;;    such as evaluation triggers that can come, for example, from the
 ;;;    /jobset/NAME/hook/evaluate HTTP endpoint.
@@ -769,6 +774,70 @@ concurrently; it sends derivation build requests to BUILDER."
                                    #:max-parallel-evaluations
                                    max-parallel-evaluations))
     channel))
+
+;;;
+;;; Logging events
+;;;
+
+(define event-log-buffer-size
+  (make-parameter 1000))
+
+(define (event-log-service channel)
+  "Keep events received on CHANNEL in a circular buffer, keeping track of
+notification subscriptions."
+  (lambda ()
+    (define events (ring-buffer (event-log-buffer-size)))
+
+    (let loop ((events events)
+               (subscribers '()))
+      (match (get-message channel)
+        (`(subscribe ,channel)
+         (loop events (cons channel subscribers)))
+        (`(unsubscribe ,channel)
+         (loop events (delq channel subscribers)))
+        (`(new-event ,event)
+         ;; Events are stored as a list in the format
+         ;; (event-type timestamp rest-of-data)
+         (let* ((data (match event
+                        ((event-type . rest)
+                         (append `(,event-type ,(current-time time-utc))
+                                 rest))))
+                (events (ring-buffer-insert data events)))
+           (match event
+             ;; This is what is received from the builders. This code aims to
+             ;; rebuild the original build object related to the derivation
+             ;; (when it exists), so it can be used by other agents.
+             (`(derivation-built ,derivation ,status)
+              (spawn-fiber
+               (lambda ()
+                 (let ((build (db-get-build derivation)))
+                   (when build
+                     (put-message channel
+                                  `(new-event (build-status-changed ,build))))))))
+             (_ #t))
+           ;; For now, every new event is sent to all subscribers.
+           (for-each (lambda (reply)
+                       (put-message reply data))
+                     subscribers)
+           (loop events subscribers)))
+        (`(recent-events ,reply)
+         (put-message reply (ring-buffer->list events))
+         (loop events subscribers))
+        ;; Catchall for malformed messages.
+        (message
+         (log-error "malformed message sent to the event-log-service: ~s"
+                    message)
+         (loop events subscribers))))))
+
+(define (spawn-event-log-service)
+  "Spawn an actor responsible for centralizing events."
+  (let ((channel (make-channel)))
+    (spawn-fiber (event-log-service channel))
+    channel))
+
+;;;
+;;; Monitoring jobsets
+;;;
 
 (define %jobset-trigger-rate-window
   ;; Window (seconds) over which the jobset trigger rate is computed.
