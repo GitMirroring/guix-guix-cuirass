@@ -439,7 +439,7 @@ OUTPUTS, a list of <build-output> records."
                     (checksum ""))))))            ;TODO: Implement it.
             outputs))
 
-(define (local-builder channel)
+(define (local-builder channel event-log)
   (lambda ()
     (log-info "builds will be made via the local build daemon")
     (let loop ()
@@ -460,14 +460,22 @@ OUTPUTS, a list of <build-output> records."
                      (fail (- (length derivations) success)))
 
                 (log-info "outputs:\n~a" (string-join outs "\n"))
+                ;; Log the same kind of information as remote-builder.
+                (for-each (lambda (build)
+                            (put-message event-log
+                             `(new-event (derivation-built
+                                          ,(build-derivation build)
+                                          ,(build-current-status build)))))
+                          results)
                 results))))))
       (loop))))
 
-(define (spawn-local-builder)
+(define (spawn-local-builder event-log)
   "Spawn a build actor that executes the derivation build requests it receives
-by handing them to the local build daemon."
+by handing them to the local build daemon. The build actor sends the build
+status to the event log service through EVENT-LOG, a Fibers channel."
   (let ((channel (make-channel)))
-    (spawn-fiber (local-builder channel))
+    (spawn-fiber (local-builder channel event-log))
     channel))
 
 (define (remote-builder-listener socket channel)
@@ -492,9 +500,10 @@ reads to CHANNEL."
                         (serve-client connection)))
          (loop))))))
 
-(define (remote-builder channel socket)
+(define (remote-builder channel socket event-log)
   "Spawn a remote builder that accepts messages on CHANNEL and receives
-notifications from 'cuirass remote-server' over SOCKET."
+notifications from 'cuirass remote-server' over SOCKET. It also sends the log
+events to the event log service using EVENT-LOG, a Fibers channel."
   (lambda ()
     (log-info "builds will be delegated to 'cuirass remote-server'")
     (spawn-fiber (remote-builder-listener socket channel))
@@ -508,10 +517,12 @@ notifications from 'cuirass remote-server' over SOCKET."
          (log-info "~a pending derivation builds" (length derivations)))
         (`(build-status-change ,derivation ,status)
          ;; TODO: Handle database operations, notifications, etc. from here.
-         (log-info "status of '~a' changed to ~a" derivation status)))
+         (log-info "status of '~a' changed to ~a" derivation status)
+         (put-message event-log
+                      `(new-event (derivation-built ,derivation ,status)))))
       (loop))))
 
-(define (spawn-remote-builder)
+(define (spawn-remote-builder event-log)
   "Spawn a build actor that performs builds using \"remote workers\".  Return
 once ready to listen for incoming connections from 'cuirass remote-server'."
   (log-info "listening for 'cuirass remote-server' notifications on '~a'"
@@ -519,7 +530,7 @@ once ready to listen for incoming connections from 'cuirass remote-server'."
   (let ((channel (make-channel))
         (socket (open-unix-listening-socket
                  (%remote-server-socket-file-name))))
-    (spawn-fiber (remote-builder channel socket))
+    (spawn-fiber (remote-builder channel socket event-log))
     channel))
 
 

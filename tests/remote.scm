@@ -30,7 +30,8 @@
              (cuirass specification)
              ((cuirass remote) #:select (worker-systems))
              ((cuirass base) #:select (%remote-server-socket-file-name
-                                       spawn-remote-builder))
+                                       spawn-remote-builder
+                                       spawn-event-log-service))
              (gnu packages base)
              (guix build utils)
              (guix channels)
@@ -111,7 +112,7 @@
                               (setvbuf (current-error-port) 'none)
                               (run-fibers
                                (lambda ()
-                                 (spawn-remote-builder)
+                                 (spawn-remote-builder (spawn-event-log-service))
                                  (sleep 120))     ;wait
                                #:drain? #t)))))))
     ;; Wait until this process is accepting connections.

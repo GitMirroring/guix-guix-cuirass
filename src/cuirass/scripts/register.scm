@@ -271,9 +271,10 @@
                (if one-shot?
                    (leave (G_ "'--one-shot' is currently unimplemented~%"))
                    (let* ((exit-channel (make-channel))
+                          (event-log-service (spawn-event-log-service))
                           (builder (if (option-ref opts 'build-remote #f)
-                                       (spawn-remote-builder)
-                                       (spawn-local-builder)))
+                                       (spawn-remote-builder event-log-service)
+                                       (spawn-local-builder event-log-service)))
                           (evaluator (spawn-jobset-evaluator
                                       #:max-parallel-evaluations
                                       max-parallel-evaluations
