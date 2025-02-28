@@ -17,6 +17,8 @@
 ;;; along with Cuirass.  If not, see <http://www.gnu.org/licenses/>.
 
 (define-module (tests store)
+  #:autoload   (guix derivations) (build-derivations
+                                   derivation-path->output-paths)
   #:use-module (guix store)
   #:use-module (guix gexp)
   #:use-module ((gnu packages bootstrap) #:select (%bootstrap-guile))
@@ -74,6 +76,10 @@
   '(build-succeeded build-started)
   (with-store store
     (set-build-options store #:print-build-trace #t)
+    ;; This makes sure that the dependencies needed to build drv below are
+    ;; already present: this test fails when they are missing, thus depending
+    ;; on the state of the underlying store, which is not reproducible.
+    (build-derivations store (list (trivial-derivation store)))
     (let* ((drv (trivial-derivation store))
            (port finish (build-derivations& store (list drv)))
            (events (process-build-log port
