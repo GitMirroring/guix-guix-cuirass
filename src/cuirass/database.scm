@@ -97,6 +97,7 @@
             build-worker
             build-products
             build-dependencies/id
+            build-failure?
 
             build-product
             build-product-id
