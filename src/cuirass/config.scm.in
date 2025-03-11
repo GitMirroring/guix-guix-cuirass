@@ -61,3 +61,8 @@
   ;; Define to 'PREFIX/run' which is a modifiable single-machine data
   ;; directory.
   "@runstatedir@")
+
+(define-public %sysconfdir
+  ;; Define to 'PREFIX/etc' which is a modifiable single-machine data
+  ;; directory.
+  "@sysconfdir@")
