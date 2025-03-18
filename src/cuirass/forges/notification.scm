@@ -155,9 +155,14 @@ when communcating with the forge."
                (when (= 0 pending-builds)
                  (handler spec #:build-results build-results))
                (loop spec evaluation-ids build-results)))
-
+            ((tag (? time?) _ ...)
+             ;; Since potentially many instances of this service ignore
+             ;; messages with this tag (e.g., 'jobset-registered'), do not
+             ;; flood logs.
+             (log-debug "ignoring incoming notification of type '~a'" tag)
+             (loop spec evaluation-ids build-results))
             (message
-             (log-info "nothing to do for ~s" message)
+             (log-warning "ignoring malformed notification: ~s" message)
              (loop spec evaluation-ids build-results))))))))
 
 (define (spawn-forge-notification-service spec)
