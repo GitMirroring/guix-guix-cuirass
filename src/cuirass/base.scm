@@ -841,11 +841,16 @@ notification subscriptions."
                    (when build
                      (put-message channel
                                   `(new-event (build-status-changed ,build))))))))
-             (_ #t))
-           ;; For now, every new event is sent to all subscribers.
-           (for-each (lambda (reply)
-                       (put-message reply data))
-                     subscribers)
+             (_
+              ;; For now, every new event is sent to all subscribers.  Since
+              ;; processing of the event by subscribers might take time, do it
+              ;; concurrently to avoid blocking sources of events.
+              (spawn-fiber
+               (lambda ()
+                 (for-each (lambda (subscriber)
+                             (put-message subscriber data))
+                           subscribers)))))
+
            (loop events subscribers)))
         (`(recent-events ,reply)
          (put-message reply (ring-buffer->list events))
