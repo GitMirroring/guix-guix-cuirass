@@ -19,6 +19,7 @@
 (define-module (cuirass forges forgejo)
   #:use-module (cuirass database)
   #:use-module (cuirass forges)
+  #:use-module (cuirass logging)
   #:use-module (cuirass parameters)
   #:use-module (cuirass specification)
   #:use-module (json)
@@ -334,6 +335,8 @@ CONTENT, a string. Returns the content of the updated pull-request body."
                                 'pull-request-target-repository-name))
          (pull-request-index (assoc-ref properties
                                         'pull-request-number)))
+    (log-info "updating Forgejo pull request ~a of '~a/~a'"
+              pull-request-index owner repository)
     (update-forgejo-pull-request server token
                                  #:owner owner
                                  #:repository repository
@@ -354,6 +357,9 @@ CONTENT, a string. Returns the content of the updated pull-request body."
   "Send notifications to a Forgejo instance. SPEC is a specification record,
 JOBSET-CREATED is a boolean, EVALUATION-STARTED, EVALUATION-SUCCEEDED and
 EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
+  (log-info "preparing Forgejo notification for spec '~a'"
+            (specification-name spec))
+
   (let* ((name (specification-name spec))
          (message (cond
                    (jobset-created
