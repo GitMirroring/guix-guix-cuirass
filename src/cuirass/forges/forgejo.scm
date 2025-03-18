@@ -376,8 +376,9 @@ EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
                             evaluation-failed %cuirass-url evaluation-failed
                             name %cuirass-url name))
                    (build-results
-                    (let* ((evaluation-id (max (filter-map build-evaluation-id
-                                                           build-results)))
+                    (let* ((evaluation-id (apply max
+                                                 (filter-map build-evaluation-id
+                                                             build-results)))
                            (header
                             (format #f "> Results for evaluation [~a](~a/eval/~a) of Cuirass jobset [~a](~a/jobset/~a):~%"
                                     evaluation-id %cuirass-url evaluation-id
