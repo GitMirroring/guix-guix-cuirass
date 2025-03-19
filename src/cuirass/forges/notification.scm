@@ -157,7 +157,9 @@ of type '~a': ~s"
                                   evaluation-ids))
                   (pending-builds (reduce + 0 (map evaluation-summary-scheduled
                                                    summaries))))
-             (when (= 0 pending-builds)
+             (when (and (build-matches? build) ; Only send results for the
+                                               ; last build of the evaluation.
+                        (= 0 pending-builds))
                (handler spec #:build-results build-results))
              (loop spec evaluation-ids build-results)))
           ((tag (? time?) _ ...)
