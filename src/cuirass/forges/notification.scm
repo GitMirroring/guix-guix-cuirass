@@ -151,7 +151,7 @@ of type '~a': ~s"
           (`(build-status-changed ,timestamp ,build)
            (let* ((evaluation-id (build-evaluation-id build))
                   (build-results (if (build-matches? build)
-                                     (updated-build-results (build))
+                                     (updated-build-results build)
                                      build-results))
                   (summaries (map db-get-evaluation-summary
                                   evaluation-ids))
