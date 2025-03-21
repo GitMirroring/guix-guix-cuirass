@@ -38,6 +38,7 @@
   #:autoload   (guix serialization) (nar-error?)
   #:use-module ((guix store)
                 #:select (current-build-output-port
+                          with-store/non-blocking
                           ensure-path
                           store-protocol-error?
                           store-protocol-error-message))

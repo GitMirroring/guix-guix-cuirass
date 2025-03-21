@@ -22,7 +22,6 @@
   #:use-module (fibers channels)
   #:autoload   (cuirass base) (spawn-gc-root-cleaner)
   #:autoload   (cuirass store) (ensure-path/retry
-                                with-store/non-blocking
                                 build-derivations&
                                 register-gc-roots
                                 %gc-root-directory)
@@ -49,7 +48,8 @@
                           valid-path?
                           substitutable-path
                           build-things
-                          with-store))
+                          with-store
+                          with-store/non-blocking))
   #:use-module (guix ui)
   #:use-module (guix utils)
   #:use-module (guix build syscalls)

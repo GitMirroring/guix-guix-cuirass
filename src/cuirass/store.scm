@@ -32,8 +32,7 @@
   #:use-module (ice-9 threads)
   #:use-module ((fibers) #:select (sleep))
   #:autoload   (fibers channels) (make-channel put-message get-message)
-  #:export (with-store/non-blocking
-            process-build-log
+  #:export (process-build-log
             ensure-path/retry
             build-derivations&
 
@@ -121,15 +120,6 @@ O_NONBLOCK."
     ((? file-port? port)
      (blocking-port port))
     (_ #f)))
-
-(define-syntax-rule (with-store/non-blocking store exp ...)
-  "Like 'with-store', bind STORE to a connection to the store, but ensure that
-said connection is non-blocking (O_NONBLOCK).  Evaluate EXP... in that
-context."
-  (with-store store
-    (ensure-non-blocking-store-connection store)
-    (let ()
-      exp ...)))
 
 (define (process-build-log port proc seed)
   "Read from PORT the build log, calling PROC for each build event like 'fold'
