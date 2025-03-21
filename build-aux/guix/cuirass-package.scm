@@ -1,7 +1,7 @@
 ;;;; guix.scm -- Guix package definition
 ;;; Copyright © 2016 Jan Nieuwenhuizen <janneke@gnu.org>
 ;;; Copyright © 2016, 2017 Mathieu Lirzin <mthl@gnu.org>
-;;; Copyright © 2023 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2023, 2025 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -58,7 +58,8 @@
                        (guix build gnu-build-system)
                        (ice-9 rdelim)
                        (ice-9 popen))
-           #:configure-flags #~'("--localstatedir=/var") ;for /var/log/cuirass
+           #:configure-flags #~'("--localstatedir=/var" ;for /var/log/cuirass
+                                 "--sysconfdir=/etc") ;for /etc/cuirass/forge-tokens
            #:phases
            #~(modify-phases %standard-phases
                (add-before 'bootstrap 'fix-version-gen
