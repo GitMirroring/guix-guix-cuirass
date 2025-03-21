@@ -507,7 +507,27 @@ cuirass register --specifications @var{specs}
 This starts a Cuirass registration instance building @var{specs} and
 storing the results using the default PostgreSQL database.
 
-Additionally the following options can be used.
+@cindex socket activation
+Alternatively, the @command{cuirass register} process can be
+@dfn{socket-activated} (@pxref{Service De- and Constructors,
+@code{make-system-constructor},, shepherd, The GNU Shepherd Manual}).
+In that case, the service manager (which could be the Shepherd or
+systemd) must provide it with two open stream-oriented sockets:
+
+@itemize @code
+@item bridge
+this socket allows other Cuirass process to communicate with this one
+and should be bound to @file{/var/run/cuirass/bridge};
+@item remote-builds
+this is the socket @command{cuirass remote-server} connects to should be
+bound to @file{/var/run/cuirass/remote-builds}.
+@end itemize
+
+Using the socket activation mechanism ensures proper synchronization
+among the various @command{cuirass} process when they start up.
+
+The full list of options @command{cuirass register} supports is given
+below.
 
 @table @code
 @item --one-shot

@@ -105,6 +105,24 @@
   (log-info "opening bridge socket at '~a'" (%bridge-socket-file-name))
   (open-unix-listening-socket (%bridge-socket-file-name)))
 
+(define (listening-sockets)
+  "Return a list of name/port pairs corresponding to each server socket
+accepting incoming connections."
+  (match (activation-sockets)
+    (()
+     ;; Not socket-activated so explicitly open these sockets.
+     `((bridge . ,(open-bridge-socket))
+       (remote-builds . ,(open-unix-listening-socket
+                          (%remote-server-socket-file-name)))))
+    (lst
+     (log-info "socket-activated with the following sockets:~{ ~a~}"
+               (map car lst))
+     (unless (and (assoc-ref lst 'bridge)
+                  (assoc-ref lst 'remote-builds))
+       (log-error "missing some sockets")
+       (exit 1))
+     lst)))
+
 (define (bridge channel                           ;currently unused
                 socket registry)
   (define (serve-client socket)
@@ -272,10 +290,10 @@
                    (leave (G_ "'--one-shot' is currently unimplemented~%"))
                    (let* ((exit-channel (make-channel))
                           (event-log-service (spawn-event-log-service))
+                          (sockets (listening-sockets))
                           (builder (if (option-ref opts 'build-remote #f)
                                        (spawn-remote-builder
-                                        (open-unix-listening-socket
-                                         (%remote-server-socket-file-name))
+                                        (assoc-ref sockets 'remote-builds)
                                         event-log-service)
                                        (spawn-local-builder event-log-service)))
                           (evaluator (spawn-jobset-evaluator
@@ -310,7 +328,7 @@
                        ;; Spawn the bridge through which other 'cuirass'
                        ;; processes, such as 'cuirass web', may talk to the
                        ;; registry.
-                       (spawn-bridge (open-bridge-socket) registry))
+                       (spawn-bridge (assoc-ref sockets 'bridge) registry))
 
                      ;; Periodically delete old GC roots.
                      (spawn-gc-root-cleaner gc-root-ttl
