@@ -263,14 +263,13 @@ METHOD. Returns the body of the response as a Guile object."
                                                           repository
                                                           pull-request-index)
   "Returns the content of a pull request as a FORGEJO-PULL-REQUEST record."
-  (forgejo-pull-request-event-pull-request
-   (json->forgejo-pull-request-event
-    (forgejo-request server
-                     (api-build-endpoint
-                      (format #f "/repos/~a/~a/pulls/~a"
-                              owner repository pull-request-index))
-                     #:token token
-                     #:method 'GET))))
+  (json->forgejo-pull-request
+   (forgejo-request server
+                    (api-build-endpoint
+                     (format #f "/repos/~a/~a/pulls/~a"
+                             owner repository pull-request-index))
+                    #:token token
+                    #:method 'GET)))
 
 (define* (forgejo-api-pull-request-update server token #:key owner
                                                              repository
@@ -278,15 +277,14 @@ METHOD. Returns the body of the response as a Guile object."
                                                              changes)
   "Updates the pull request with CHANGES, Guile code that can be converted to
 JSON. Returns the content of the updated pull-request."
-  (forgejo-pull-request-event-pull-request
-   (json->forgejo-pull-request-event
-    (forgejo-request server
-                     (api-build-endpoint
-                      (format #f "/repos/~a/~a/pulls/~a"
-                              owner repository pull-request-index))
-                     #:token token
-                     #:method 'PATCH
-                     #:body changes))))
+  (json->forgejo-pull-request
+   (forgejo-request server
+                    (api-build-endpoint
+                     (format #f "/repos/~a/~a/pulls/~a"
+                             owner repository pull-request-index))
+                    #:token token
+                    #:method 'PATCH
+                    #:body changes)))
 
 ;;; Extra helper procedures using the API.
 (define* (update-forgejo-pull-request server token #:key owner

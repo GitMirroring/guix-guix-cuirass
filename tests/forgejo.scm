@@ -100,6 +100,44 @@
                   (pull-request-target-namespace . "base-repo/project-name")
                   (pull-request-target-repository-home-page . "https://forgejo.instance.test/base-repo/project-name"))))))
 
+(define default-pull-request-json
+  "{
+    \"number\": 1,
+    \"state\": \"open\",
+    \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
+    \"body\": \"Some content.\",
+    \"base\": {
+      \"label\": \"base-label\",
+      \"ref\": \"base-branch\",
+      \"sha\": \"666af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
+      \"repo\": {
+        \"owner\": {
+          \"login\": \"project-owner\"
+        },
+        \"name\": \"project-name\",
+        \"full_name\": \"base-repo/project-name\",
+        \"clone_url\": \"https://forgejo.instance.test/base-repo/project-name.git\",
+        \"html_url\": \"https://forgejo.instance.test/base-repo/project-name\"
+      }
+    },
+    \"head\": {
+      \"label\": \"test-label\",
+      \"ref\": \"test-branch\",
+      \"sha\": \"582af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
+      \"repo\": {
+        \"owner\": {
+          \"login\": \"fork-owner\"
+        },
+        \"name\": \"fork-name\",
+        \"full_name\": \"fork-owner/fork-name\",
+        \"clone_url\": \"https://forgejo.instance.test/source-repo/fork-name.git\",
+        \"html_url\": \"https://forgejo.instance.test/source-repo/fork-name\"
+      }
+    }
+  }")
+
+;; This test actually checks that whatever JSON value returned by the server
+;; will be parsed and returned as a Scheme representation by forgejo-request.
 (test-equal "forgejo-request: return value"
   (json-string->scm default-pull-request-json)
   (with-http-server `((,(build-response
@@ -130,39 +168,36 @@
 
 (define updated-body-pull-request-json
   "{
-    \"action\": \"opened\",
-    \"pull_request\": {
-      \"number\": 1,
-      \"state\": \"open\",
-      \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
-      \"body\": \"Some content.\\nNew content.\",
-      \"base\": {
-        \"label\": \"base-label\",
-        \"ref\": \"base-branch\",
-        \"sha\": \"666af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
-        \"repo\": {
-          \"owner\": {
-            \"login\": \"project-owner\"
-          },
-          \"name\": \"project-name\",
-          \"full_name\": \"base-repo/project-name\",
-          \"clone_url\": \"https://forgejo.instance.test/base-repo/project-name.git\",
-          \"html_url\": \"https://forgejo.instance.test/base-repo/project-name\"
-        }
-      },
-      \"head\": {
-        \"label\": \"test-label\",
-        \"ref\": \"test-branch\",
-        \"sha\": \"582af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
-        \"repo\": {
-          \"owner\": {
-            \"login\": \"pr-owner\"
-          },
-          \"name\": \"fork-name\",
-          \"full_name\": \"source-repo/fork-name\",
-          \"clone_url\": \"https://forgejo.instance.test/source-repo/fork-name.git\",
-          \"html_url\": \"https://forgejo.instance.test/source-repo/fork-name\"
-        }
+    \"number\": 1,
+    \"state\": \"open\",
+    \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
+    \"body\": \"Some content.\\nNew content.\",
+    \"base\": {
+      \"label\": \"base-label\",
+      \"ref\": \"base-branch\",
+      \"sha\": \"666af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
+      \"repo\": {
+        \"owner\": {
+          \"login\": \"project-owner\"
+        },
+        \"name\": \"project-name\",
+        \"full_name\": \"base-repo/project-name\",
+        \"clone_url\": \"https://forgejo.instance.test/base-repo/project-name.git\",
+        \"html_url\": \"https://forgejo.instance.test/base-repo/project-name\"
+      }
+    },
+    \"head\": {
+      \"label\": \"test-label\",
+      \"ref\": \"test-branch\",
+      \"sha\": \"582af40e8a059fa05c7048a7ac4f2eccbbd0183b\",
+      \"repo\": {
+        \"owner\": {
+          \"login\": \"pr-owner\"
+        },
+        \"name\": \"fork-name\",
+        \"full_name\": \"source-repo/fork-name\",
+        \"clone_url\": \"https://forgejo.instance.test/source-repo/fork-name.git\",
+        \"html_url\": \"https://forgejo.instance.test/source-repo/fork-name\"
       }
     }
   }")
