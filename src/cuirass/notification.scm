@@ -105,7 +105,7 @@
 (define (build-details-url build)
   "Return the build details URL for BUILD."
   (let ((id (build-id build))
-        (url (or (%cuirass-url) "")))
+        (url (%cuirass-url)))
     (string-append url "/build/" (number->string id) "/details")))
 
 (define (notification-subject build)

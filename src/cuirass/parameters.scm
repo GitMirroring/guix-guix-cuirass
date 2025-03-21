@@ -45,7 +45,7 @@
 ;; The URL of the Cuirass web server.  This is useful to send absolute links
 ;; within notifications.
 (define %cuirass-url
-  (make-parameter #f))
+  (make-parameter ""))
 
 ;; The URL of the Zabbix monitoring server providing the workers status,
 ;; if supported.

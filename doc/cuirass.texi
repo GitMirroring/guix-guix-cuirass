@@ -370,7 +370,7 @@ The Cuirass PostgreSQL database name.
 @item @code{%cuirass-host} (default: @code{"/var/run/postgresql"})
 The Cuirass PostgreSQL database host.
 
-@item @code{%cuirass-url} (default: @code{#f})
+@item @code{%cuirass-url} (default: @code{""})
 The URL of the Cuirass web server.  This is useful to send absolute
 links within notifications.
 
