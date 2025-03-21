@@ -36,7 +36,7 @@
              (ice-9 threads)
              (ice-9 match))
 
-(define default-pull-request-json
+(define default-pull-request-event-json
   "{
     \"action\": \"opened\",
     \"pull_request\": {
@@ -77,7 +77,7 @@
 
 (test-assert "forgejo-pull-request->specification: default-json"
   (specifications=?
-   (let ((event (json->forgejo-pull-request-event default-pull-request-json)))
+   (let ((event (json->forgejo-pull-request-event default-pull-request-event-json)))
      (forgejo-pull-request->specification
       (forgejo-pull-request-event-pull-request event)))
    (specification
