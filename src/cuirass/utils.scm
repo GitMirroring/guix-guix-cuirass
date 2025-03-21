@@ -60,6 +60,7 @@
             gather-user-privileges
             open-unix-listening-socket
             non-blocking-port
+            activation-sockets
 
             atomic-box-fetch-and-increment!
             atomic-box-fetch-and-decrement!
@@ -341,6 +342,31 @@ its parent directory if needed and make it #o700."
     (when (zero? (logand O_NONBLOCK flags))
       (fcntl port F_SETFL (logior O_NONBLOCK flags)))
     port))
+
+(define (activation-sockets)
+  "If this program is being spawned through systemd-style \"socket
+activation\", whereby listening sockets are passed as file descriptor 3 and
+above, return the list of socket name/file descriptor pairs provided by the
+service manager."
+  (define not-colon
+    (char-set-complement (char-set #\:)))
+
+  (if (equal? (and=> (getenv "LISTEN_PID") string->number)
+              (getpid))
+      (match (getenv "LISTEN_FDS")
+        ((= string->number count)
+         (map (lambda (name fd)
+                (let ((sock (fdopen fd "r+0")))
+                  (cons (string->symbol name)
+                        (non-blocking-port sock))))
+              (or (and=> (getenv "LISTEN_FDNAMES")
+                         (lambda (str)
+                           (string-tokenize str not-colon)))
+                  '())
+              (iota count 3)))
+        (_
+         '()))
+      '()))
 
 
 ;;;
