@@ -51,6 +51,7 @@
             specification-systems
             specification-is-active?
             specification-properties
+            pull-request-specification?
 
             specification->sexp
             sexp->specification
@@ -170,6 +171,10 @@
                       (default #t))
   (properties         specification-properties
                       (default '())))
+
+(define (pull-request-specification? spec)
+  "Return true if SPEC corresponds to a pull request."
+  (assq-ref (specification-properties spec) 'pull-request-url))
 
 (define (specification->sexp spec)
   "Return an sexp describing SPEC."
