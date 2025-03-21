@@ -264,6 +264,7 @@ do_subst = ( $(SED)								\
   -e 's,@GUILE[@],$(GUILE),g'							\
   -e 's,@localstatedir[@],$(localstatedir),g'					\
   -e 's,@runstatedir[@],$(runstatedir),g'					\
+  -e 's,@sysconfdir[@],$(sysconfdir),g'						\
   -e 's,@PACKAGE_LOAD_COMPILED_PATH[@],$(guileobjectdir),g'			\
   -e 's,@PACKAGE_LOAD_PATH[@],$(guilesitedir),g'				\
   | $(SHELL) ./config.status --file=- )
