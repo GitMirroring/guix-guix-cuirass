@@ -99,6 +99,16 @@ Or, if you want to test the ZeroMQ-based remote build mechanism, you can run:
      --public-key=tests/signing-key.pub --private-key=tests/signing-key.sec &
 #+end_example
 
+Even easier!  With the Shepherd, you can run:
+
+#+begin_example
+  shepherd -c examples/shepherd.scm
+  herd start cuirass-full
+#+end_example
+
+From there, run =herd status= and related commands to inspect and control the
+services.
+
 * Run tests
 
 Cuirass tests also require an access to a PostgreSQL database, provided by the

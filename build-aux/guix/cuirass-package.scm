@@ -24,6 +24,7 @@
   #:use-module (guix git-download)
   #:use-module ((guix licenses) #:prefix license:)
   #:use-module (guix search-paths)
+  #:use-module (gnu packages admin)
   #:use-module (gnu packages autotools)
   #:use-module (gnu packages databases)
   #:use-module (gnu packages gnupg)
@@ -132,7 +133,13 @@
 
            guix))
     (native-inputs
-     (list autoconf-2.71 automake pkg-config texinfo ephemeralpg esbuild))
+     (list autoconf-2.71
+           automake
+           pkg-config
+           texinfo
+           ephemeralpg
+           esbuild
+           shepherd-1.0))                         ;to run examples
     (native-search-paths
      ;; For HTTPS access, Cuirass itself honors these variables, with the
      ;; same semantics as Git and OpenSSL (respectively).

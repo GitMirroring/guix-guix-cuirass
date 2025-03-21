@@ -240,6 +240,7 @@ EXTRA_DIST =					\
   examples/cuirass.scm				\
   examples/random.scm				\
   examples/random-manifest.scm			\
+  examples/shepherd.scm				\
   $(TESTS)					\
   tests/common.scm				\
   tests/mail.sh
