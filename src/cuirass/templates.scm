@@ -279,7 +279,8 @@ system whose names start with " (code "guile-") ":" (br)
                 (span (@ (class "text-dark"))
                       ,percentage "%"))))))
 
-(define (specifications-table specs evaluations summaries latest-evaluations)
+(define* (specifications-table specs evaluations summaries latest-evaluations
+                               #:key (title "Specifications") (heading ""))
   "Return HTML for the SPECS table."
   (define (spec->latest-eval-ok name)
     (find (lambda (e)
@@ -304,12 +305,9 @@ system whose names start with " (code "guile-") ":" (br)
           0
           (nearest-exact-integer (* 100 (/ succeeded total))))))
 
-  (define (pull-request? spec)
-    (assq-ref (specification-properties spec) 'pull-request-url))
-
   `((div (@ (class "d-flex flex-row mb-3"))
-         (div (@ (class "lead mr-auto"))
-              "Specifications")
+         (div (@ (class "lead mr-auto")) ,title)
+
          ,(let ((name "Toggle between success rate and job count"))
             `(div
               (button (@ (class "btn btn-outline-primary job-toggle mr-1")
@@ -336,6 +334,9 @@ system whose names start with " (code "guile-") ":" (br)
                     (role "button"))
                  (i (@ (class "oi oi-rss text-warning py-1"))
                     "")))))
+
+    ,heading
+
     (table
      (@ (id "spec-table")
         (class "table table-sm table-hover"))
@@ -385,10 +386,10 @@ system whose names start with " (code "guile-") ":" (br)
                       (a (@ (href "/jobset/"
                                   ,(uri-encode (symbol->string
                                                 (specification-name spec))))
-                            (class ,(if (pull-request? spec)
-                                        "text-secondary"
-                                        "text-primary")))
-                         ,(symbol->string (specification-name spec))))
+                            (class "text-primary"))
+                         ,(if (pull-request-specification? spec)
+                              (pull-request-specification-short-name spec)
+                              (symbol->string (specification-name spec)))))
                      (td
                       (@ (class "column-build"))
                       ,(match (specification-build spec)

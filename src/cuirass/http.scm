@@ -1225,16 +1225,50 @@ return DEFAULT."
     (('GET)
      (respond-html (html-page
                     "Cuirass — Your friendly Guix continuous integration service."
-                    (let ((evals (db-get-latest-evaluations)))
+                    (let* ((evals (db-get-latest-evaluations))
+                           (specs (db-get-specifications))
+                           (pulls? (find pull-request-specification? specs)))
                       (specifications-table
-                       (db-get-specifications)
+                       (remove pull-request-specification? specs)
                        evals
                        (db-get-evaluations-absolute-summary
                         (map evaluation-id evals))
                        ;; Get all the latest evaluations, regardless of their
                        ;; status.
-                       (db-get-latest-evaluations #:status #f)))
+                       (db-get-latest-evaluations #:status #f)
+
+                       #:heading (if pulls?
+                                     `(div (@ (class "alert alert-info"))
+                                           "This page lists permanent
+jobsets.  Pull requests are "
+                                           (a (@ (href "/pull-requests"))
+                                              "listed separately")
+                                           ".")
+                                     "")))
                     '())))
+    (('GET "pull-requests")
+     (respond-html (html-page
+                    "Pull requests"
+                    (let ((evals (db-get-latest-evaluations))
+                          (specs (filter pull-request-specification?
+                                         (db-get-specifications))))
+                      (specifications-table
+                       specs
+                       evals
+                       (db-get-evaluations-absolute-summary
+                        (map evaluation-id evals))
+                       ;; Get all the latest evaluations, regardless of their
+                       ;; status.
+                       (db-get-latest-evaluations #:status #f)
+
+                       #:title "Pull requests"
+                       #:heading `(div (@ (class "alert alert-info"))
+                                       ,(number->string (length specs))
+                                       " pull requests are being built.")))
+                    '())))
+    (('GET "merge-requests")
+     (redirect "/pull-requests"))
+
     (('GET "dashboard" id)
      (let ((dashboard (db-get-dashboard id)))
        (if dashboard
