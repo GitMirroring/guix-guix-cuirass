@@ -24,6 +24,7 @@
   #:use-module ((guix config) #:select (%state-directory))
   #:autoload   (guix serialization) (nar-error? nar-error-file)
   #:autoload   (cuirass logging) (log-info log-warning log-error)
+  #:autoload   (cuirass utils) (non-blocking-port)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-34)
   #:use-module (ice-9 match)
@@ -31,8 +32,7 @@
   #:use-module (ice-9 threads)
   #:use-module ((fibers) #:select (sleep))
   #:autoload   (fibers channels) (make-channel put-message get-message)
-  #:export (non-blocking-port
-            with-store/non-blocking
+  #:export (with-store/non-blocking
             process-build-log
             ensure-path/retry
             build-derivations&
@@ -99,13 +99,6 @@ any."
 (define (blocking-port? port)
   "Return true if PORT is blocking--i.e., lacking O_NONBLOCK."
   (zero? (logand O_NONBLOCK (fcntl port F_GETFL))))
-
-(define (non-blocking-port port)
-  "Make PORT non-blocking and return it."
-  (let ((flags (fcntl port F_GETFL)))
-    (when (zero? (logand O_NONBLOCK flags))
-      (fcntl port F_SETFL (logior O_NONBLOCK flags)))
-    port))
 
 (define (ensure-non-blocking-store-connection store)
   "Mark the file descriptor that backs STORE, a <store-connection>, as

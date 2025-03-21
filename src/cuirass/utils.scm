@@ -59,6 +59,7 @@
             with-timing-check
             gather-user-privileges
             open-unix-listening-socket
+            non-blocking-port
 
             atomic-box-fetch-and-increment!
             atomic-box-fetch-and-decrement!
@@ -333,6 +334,13 @@ its parent directory if needed and make it #o700."
     (bind sock AF_UNIX file)
     (listen sock 64)
     sock))
+
+(define (non-blocking-port port)
+  "Make PORT non-blocking and return it."
+  (let ((flags (fcntl port F_GETFL)))
+    (when (zero? (logand O_NONBLOCK flags))
+      (fcntl port F_SETFL (logior O_NONBLOCK flags)))
+    port))
 
 
 ;;;
