@@ -52,6 +52,7 @@
             specification-is-active?
             specification-properties
             pull-request-specification?
+            pull-request-specification-short-name
 
             specification->sexp
             sexp->specification
@@ -175,6 +176,15 @@
 (define (pull-request-specification? spec)
   "Return true if SPEC corresponds to a pull request."
   (assq-ref (specification-properties spec) 'pull-request-url))
+
+(define (pull-request-specification-short-name spec)
+  "Return a short name for SPEC, a pull-request spec, such as \"guix #42\"."
+  (let* ((properties (specification-properties spec))
+         (number (assq-ref properties 'pull-request-number))
+         (repository (assq-ref properties
+                               'pull-request-target-repository-name)))
+    (string-append (symbol->string repository) " #"
+                   (number->string number))))
 
 (define (specification->sexp spec)
   "Return an sexp describing SPEC."
