@@ -69,30 +69,34 @@
 both strings. As an exemple, a token for a Git repository located at
 \"https://codeberg.org/owner/repo\" could be retrieved by setting HOST-NAME to
 \"codeberg.org\" and NAMESPACE to \"owner/repo\"."
-  (let ((file-name (string-append (%forge-token-directory)
-                                  "/"
-                                  host-name)))
-    (call-with-input-file file-name
-      (lambda (port)
-        (let loop ()
-          (match (read-line port)
-            ((? eof-object?) #f)
-            (str
-             (let ((str (string-trim-both str)))
-               (if (or (string-null? str)
-                       (string-prefix? "#" str))
-                   (loop)
-                   (match (string-tokenize str)
-                     (`(,ns ,token)
-                      (if (string=? ns namespace)
-                          token
-                          (loop)))
-                     (_
-                      (log-warning "Malformed line ~a in file ~a.~%"
-                                   (port-line port)
-                                   file-name)
-                      (loop)))))))))
-      #:encoding "utf-8")))
+  (let* ((file-name (string-append (%forge-token-directory)
+                                   "/"
+                                   host-name))
+         (token (call-with-input-file file-name
+                  (lambda (port)
+                    (let loop ()
+                      (match (read-line port)
+                        ((? eof-object?) #f)
+                        (str
+                         (let ((str (string-trim-both str)))
+                           (if (or (string-null? str)
+                                   (string-prefix? "#" str))
+                               (loop)
+                               (match (string-tokenize str)
+                                 (`(,ns ,token)
+                                  (if (string=? ns namespace)
+                                      token
+                                      (loop)))
+                                 (_
+                                  (log-warning "Malformed line ~a in file ~a.~%"
+                                               (port-line port)
+                                               file-name)
+                                  (loop)))))))))
+                  #:encoding "utf-8")))
+    (unless token
+      (log-error "no token found for ~a/~a"
+                 host-name namespace))
+    token))
 
 ;; This mapping defines a specific JSON dictionary used for tweaking Cuirass
 ;; options. It is not included in the JSON data sent by default by Gitlab and
