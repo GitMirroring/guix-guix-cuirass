@@ -361,34 +361,35 @@ EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
             (specification-name spec))
 
   (let* ((name (specification-name spec))
+         (cuirass-url (%cuirass-url))
          (message (cond
                    (jobset-created
                     (format #f
                             "> Created Cuirass jobset [~a](~a/jobset/~a)."
-                            name %cuirass-url name))
+                            name cuirass-url name))
                    (evaluation-started
                     (format #f
                             "> Started evaluation [~a](~a/eval/~a) of Cuirass jobset [~a](~a/jobset/~a)."
-                            evaluation-started %cuirass-url evaluation-started
-                            name %cuirass-url name))
+                            evaluation-started cuirass-url evaluation-started
+                            name cuirass-url name))
                    (evaluation-succeeded
                     (format #f
                             "> Finished evaluation [~a](~a/eval/~a) of Cuirass jobset [~a](~a/jobset/~a)."
-                            evaluation-succeeded %cuirass-url evaluation-succeeded
-                            name %cuirass-url name))
+                            evaluation-succeeded cuirass-url evaluation-succeeded
+                            name cuirass-url name))
                    (evaluation-failed
                     (format #f
                             "> Evaluation [~a](~a/eval/~a) of Cuirass jobset [~a](~a/jobset/~a) failed."
-                            evaluation-failed %cuirass-url evaluation-failed
-                            name %cuirass-url name))
+                            evaluation-failed cuirass-url evaluation-failed
+                            name cuirass-url name))
                    (build-results
                     (let* ((evaluation-id (apply max
                                                  (filter-map build-evaluation-id
                                                              build-results)))
                            (header
                             (format #f "> Results for evaluation [~a](~a/eval/~a) of Cuirass jobset [~a](~a/jobset/~a):~%"
-                                    evaluation-id %cuirass-url evaluation-id
-                                    name %cuirass-url name))
+                                    evaluation-id cuirass-url evaluation-id
+                                    name cuirass-url name))
                            (succeeded-builds (filter-map (lambda (build)
                                                            (and (eq? 0 (build-current-status build))
                                                                 (build-nix-name build)))
