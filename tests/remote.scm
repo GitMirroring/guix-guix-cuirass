@@ -106,13 +106,18 @@
                     (list "guile" "-c"
                           (object->string
                            '(begin
-                              (use-modules (cuirass base) (fibers))
+                              (use-modules (cuirass base)
+                                           (cuirass utils)
+                                           (fibers))
 
                               (setvbuf (current-output-port) 'none)
                               (setvbuf (current-error-port) 'none)
                               (run-fibers
                                (lambda ()
-                                 (spawn-remote-builder (spawn-event-log-service))
+                                 (spawn-remote-builder
+                                  (open-unix-listening-socket
+                                   (%remote-server-socket-file-name))
+                                  (spawn-event-log-service))
                                  (sleep 120))     ;wait
                                #:drain? #t)))))))
     ;; Wait until this process is accepting connections.

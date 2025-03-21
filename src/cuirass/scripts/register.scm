@@ -273,7 +273,10 @@
                    (let* ((exit-channel (make-channel))
                           (event-log-service (spawn-event-log-service))
                           (builder (if (option-ref opts 'build-remote #f)
-                                       (spawn-remote-builder event-log-service)
+                                       (spawn-remote-builder
+                                        (open-unix-listening-socket
+                                         (%remote-server-socket-file-name))
+                                        event-log-service)
                                        (spawn-local-builder event-log-service)))
                           (evaluator (spawn-jobset-evaluator
                                       #:max-parallel-evaluations

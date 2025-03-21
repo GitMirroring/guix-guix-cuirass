@@ -527,14 +527,13 @@ events to the event log service using EVENT-LOG, a Fibers channel."
                       `(new-event (derivation-built ,derivation ,status)))))
       (loop))))
 
-(define (spawn-remote-builder event-log)
+(define (spawn-remote-builder socket event-log)
   "Spawn a build actor that performs builds using \"remote workers\".  Return
-once ready to listen for incoming connections from 'cuirass remote-server'."
+once ready to listen for incoming connections from 'cuirass remote-server' on
+SOCKET."
   (log-info "listening for 'cuirass remote-server' notifications on '~a'"
             (%remote-server-socket-file-name))
-  (let ((channel (make-channel))
-        (socket (open-unix-listening-socket
-                 (%remote-server-socket-file-name))))
+  (let ((channel (make-channel)))
     (spawn-fiber (remote-builder channel socket event-log))
     channel))
 
