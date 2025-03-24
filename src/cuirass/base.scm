@@ -643,7 +643,7 @@ channels, and return its communication channel."
                  "/log/cuirass/evaluations/"
                  (number->string eval-id) ".gz"))
 
-(define (evaluate spec eval-id)
+(define (evaluate spec eval-id event-log)
   "Evaluate and build package derivations defined in SPEC, using CHECKOUTS.
 Return a list of jobs that are associated to EVAL-ID."
   (define log-file
@@ -691,6 +691,9 @@ Return a list of jobs that are associated to EVAL-ID."
     (close-port (cdr log-pipe))
     (let ((spec-name (specification-name spec))
           (status (close-pipe port)))
+      (put-message event-log
+                   `(new-event (evaluation-completed ,eval-id
+                                                     ,spec)))
       (if (and (zero? status) result)
           (log-info "evaluation ~a for '~a' completed" eval-id spec-name)
           (begin
@@ -733,7 +736,7 @@ evaluation ID before the evaluation is started."
            ;; evaluation.
            (put-message event-log
                         `(new-event (evaluation-started ,eval-id ,spec)))
-           (evaluate spec eval-id)
+           (evaluate spec eval-id event-log)
            (db-set-evaluation-time eval-id)
 
            eval-id))))
@@ -767,8 +770,6 @@ evaluation ID before the evaluation is started."
                      (derivations (map build-derivation builds)))
                 (log-info "evaluation ~a of jobset '~a' registered ~a builds"
                           eval-id (specification-name spec) (length builds))
-                (put-message event-log
-                             `(new-event (evaluation-completed ,eval-id ,spec)))
                 (db-set-evaluation-status eval-id
                                           (evaluation-status succeeded))
 
