@@ -693,7 +693,8 @@ Return a list of jobs that are associated to EVAL-ID."
           (status (close-pipe port)))
       (put-message event-log
                    `(new-event (evaluation-completed ,eval-id
-                                                     ,spec)))
+                                                     ,spec
+                                                     ,status)))
       (if (and (zero? status) result)
           (log-info "evaluation ~a for '~a' completed" eval-id spec-name)
           (begin

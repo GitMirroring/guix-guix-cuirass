@@ -137,15 +137,21 @@ of type '~a': ~s"
              (handler spec #:evaluation-started evaluation-id))
            (loop spec evaluation-ids build-results))
 
-          (`(evaluation-completed ,timestamp ,evaluation-id ,evaluated-spec)
+          (`(evaluation-completed ,timestamp ,evaluation-id ,evaluated-spec ,status)
            (when (jobset-matches? evaluated-spec)
-             ;; (= 0 status) is success.
-             (if (= 0 (evaluation-current-status
-                       (db-get-evaluation evaluation-id)))
-                 (begin (handler spec #:evaluation-succeeded evaluation-id)
-                        (loop spec (cons evaluation-id evaluation-ids) build-results))
-                 (begin (handler spec #:evaluation-failed evaluation-id)
-                        (loop spec evaluation-ids build-results))))
+             (cond
+              ((= status
+                  (evaluation-status succeeded))
+               (handler spec #:evaluation-succeeded evaluation-id)
+               (loop spec (cons evaluation-id evaluation-ids) build-results))
+              ((= status
+                  (evaluation-status failed))
+               (handler spec #:evaluation-failed evaluation-id)
+               (loop spec evaluation-ids build-results))
+              (#t
+               (log-debug "unexpected status ~a for evaluation ~a"
+                          status evaluation-id)
+               (loop spec evaluation-ids build-results))))
            (loop spec evaluation-ids build-results))
 
           (`(build-status-changed ,timestamp ,build)
