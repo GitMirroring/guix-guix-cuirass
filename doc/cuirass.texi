@@ -1402,6 +1402,53 @@ is set to build the channel corresponding to the source branch in the
 merge request data with a priority of 1.
 
 @c *********************************************************************
+@node Forge notification
+@chapter Forge notification
+@cindex forge notification
+
+Cuirass can send build results to supported forges when the
+@code{forge-type} key is set in a specification's @code{properties}
+field.
+
+It uses the forge's Web API for communication, which generally need an
+access token for authentication.
+
+@section Storing a token
+@cindex tokens, forge notification
+
+Cuirass looks for tokens in the @file{/etc/cuirass/forge-tokens}
+directory.
+
+This directory should contain a file per forge instance, named after the
+forge host name---e.g. @code{codeberg.org} for the Forgejo Codeberg
+instance at @indicateurl{https://codeberg.org}.
+
+Each file should contain one namespace and token per line, separated by
+one or more whitespaces.  Namespaces are generally built from the
+repository owner and name---e.g. @code{@var{repo-owner}/@var{repo-name}}
+for the repository @var{repo-name} owned by the user @var{repo-owner}.
+Lines started by a @code{#} are ignored.
+
+An example file for the Forgejo Codeberg instance would look like:
+
+@example
+repo-owner/repo-name abcd-token-code-efgh
+another-repo-owner/another-repo-name ijkl-another-token-mnop
+@end example
+
+Be careful to set the proper permissions so that the files can be read
+only by Cuirass.
+
+@section Forgejo support
+@cindex forgejo, forge notification
+
+When setting the @code{forge-type} key of a specification
+@code{properties} field to @code{forgejo}, Cuirass will spawn a forge
+notification agent able to communicate with a @url{https://forgejo.org,
+Forgejo} instance.  Note that jobsets created through the
+@code{/admin/forgejo/event} Web API have this property set by default.
+
+@c *********************************************************************
 @node Database
 @chapter Database schema
 @cindex cuirass database
