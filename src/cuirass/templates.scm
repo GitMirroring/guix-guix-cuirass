@@ -399,12 +399,13 @@ system whose names start with " (code "guile-") ":" (br)
                           (symbol->string build))))
                      (td
                       (@ (class "column-channels"))
-                      ,(string-join
-                        (map (lambda (channel)
-                               (format #f "~a (on ~a)"
-                                       (channel-name channel)
-                                       (channel-branch channel)))
-                             (specification-channels spec)) ", "))
+                      ,@(map (lambda (channel)
+                               `(div
+                                 ,(symbol->string (channel-name channel))
+                                 " "
+                                 (span (@ (class "badge badge-secondary"))
+                                       ,(channel-branch channel))))
+                             (specification-channels spec)))
                      (td
                       (@ (class "column-priority"))
                       ,(number->string
