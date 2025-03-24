@@ -259,7 +259,7 @@ and returns the values RESULTS."
        (print-exception (current-error-port) frame key args)
        (apply values results)))))
 
-(define* (spawn-builds store drv
+(define* (spawn-builds store drv event-log
                        #:key
                        (max-batch-size 200))
   "Build the derivations listed in DRV, updating the database as builds
@@ -313,7 +313,7 @@ items."
                                    ;; from PORT and eventually close it.
                                    (catch #t
                                      (lambda ()
-                                       (handle-build-event store event))
+                                       (handle-build-event store event event-log))
                                      (exception-reporter state)))
                                  #t)
               (close-port port)
@@ -329,7 +329,7 @@ items."
 
           (loop rest (max (- count max-batch-size) 0))))))
 
-(define* (handle-build-event store event)
+(define* (handle-build-event store event event-log)
   "Handle EVENT, a build event sexp as produced by 'build-event-output-port',
 updating the database accordingly."
   (define (valid? file)
@@ -355,13 +355,17 @@ updating the database accordingly."
          (begin
            (log-info "build succeeded: '~a'" drv)
            (set-build-successful! drv)
-           (register-gc-roots drv))
+           (register-gc-roots drv)
+           (put-message event-log
+                        `(new-event (derivation-built ,drv ,(build-status succeeded)))))
          (log-warning "bogus build-succeeded event for '~a'" drv)))
     (('build-failed drv _ ...)
      (if (valid? drv)
          (begin
            (log-info "build failed: '~a'" drv)
-           (db-update-build-status! drv (build-status failed)))
+           (db-update-build-status! drv (build-status failed))
+           (put-message event-log
+                        `(new-event (derivation-built ,drv ,(build-status failed)))))
          (log-warning "bogus build-failed event for '~a'" drv)))
     (('substituter-started item _ ...)
      (log-debug "substituter started: '~a'" item))
@@ -453,7 +457,7 @@ OUTPUTS, a list of <build-output> records."
          (spawn-fiber
           (lambda ()
             (with-store/non-blocking store
-              (spawn-builds store derivations)
+              (spawn-builds store derivations event-log)
 
               (let* ((results (filter-map (cut db-get-build <>) derivations))
                      (status (map build-current-status results))
@@ -465,13 +469,6 @@ OUTPUTS, a list of <build-output> records."
                      (fail (- (length derivations) success)))
 
                 (log-info "outputs:\n~a" (string-join outs "\n"))
-                ;; Log the same kind of information as remote-builder.
-                (for-each (lambda (build)
-                            (put-message event-log
-                             `(new-event (derivation-built
-                                          ,(build-derivation build)
-                                          ,(build-current-status build)))))
-                          results)
                 results))))))
       (loop))))
 
