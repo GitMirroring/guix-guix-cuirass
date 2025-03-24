@@ -123,8 +123,8 @@ as database connections.  The channel can then be passed to
          (('get reply)
           (match pool
             (()
-             (log-debug "queuing request on resource pool ~x"
-                        (object-address channel))
+             (log-debug "queuing request on resource pool ~x (~a)"
+                        (object-address channel) (or name 'unnamed))
              (loop pool (cons reply waiters)
                    (+ 1 gets) (+ 1 contended)))
             ((head . tail)
