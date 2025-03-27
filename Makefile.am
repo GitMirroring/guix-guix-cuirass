@@ -182,6 +182,7 @@ TESTS = \
 ## tests/basic.sh # takes too long to execute
   tests/store.scm \
   tests/database.scm \
+  tests/forges.scm \
   tests/forgejo.scm \
   tests/forges-notification.scm \
   tests/gitlab.scm \
