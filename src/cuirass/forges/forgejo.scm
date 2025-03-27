@@ -409,6 +409,8 @@ EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
                                                  (string-join failed-builds ", ")))))
                       (string-append header successes failures)))
                    (#t #f))))
+    (log-debug "prepared Forgejo notification for spec '~a': ~a"
+               (specification-name spec) message)
     ;; XXX: Raise an error when no message has been generated?
     (when message
       (update-forgejo-pull-request-from-spec spec message))))

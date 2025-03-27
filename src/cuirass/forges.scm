@@ -69,6 +69,8 @@
 both strings. As an exemple, a token for a Git repository located at
 \"https://codeberg.org/owner/repo\" could be retrieved by setting HOST-NAME to
 \"codeberg.org\" and NAMESPACE to \"owner/repo\"."
+  (log-debug "token lookup for server '~a' (namespace '~a')"
+             host-name namespace)
   (let* ((file-name (string-append (%forge-token-directory)
                                    "/"
                                    host-name))
