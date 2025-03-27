@@ -30,4 +30,8 @@
 
   (test-equal "forge-get-token: undefined namespace"
     #f
-    (forge-get-token "host-name" "non-existing")))
+    (forge-get-token "host-name" "non-existing"))
+
+  (test-equal "forge-get-token: non-existing server file"
+    #f
+    (forge-get-token "non-existing" "namespace")))
