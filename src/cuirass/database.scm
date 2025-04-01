@@ -154,9 +154,11 @@
             db-get-specifications
             evaluation-status
             db-add-evaluation
+            db-add-evaluation/fail-safe
             db-abort-pending-evaluations
             db-remove-old-evaluations
             db-set-evaluation-status
+            db-set-evaluation-status/fail-safe
             db-set-evaluation-time
             build-status
             build-weather
@@ -709,6 +711,25 @@ RETURNING id;"))
             (rollback #f)
             eval-id)))))
 
+(define* (db-add-evaluation/fail-safe spec-name instances
+                                      #:key
+                                      (checkouttime 0)
+                                      (evaltime 0)
+                                      timestamp)
+  "Like 'db-add-evaluation', but catch errors that might occur for
+example of SPEC was deleted from the database in the meantime.  Return the
+evaluation ID if it was inserted and #f otherwise."
+  (catch 'psql-query-error
+    (lambda ()
+      (db-add-evaluation spec-name instances
+                         #:checkouttime checkouttime
+                         #:evaltime evaltime
+                         #:timestamp timestamp))
+    (lambda (key . args)
+      (log-error "failed to add evaluation for jobset '~a': ~s"
+                 spec-name args)
+      #f)))
+
 (define (db-abort-pending-evaluations)
   (with-db-connection db
     (exec-query/bind db "UPDATE Evaluations SET status =
@@ -719,6 +740,18 @@ RETURNING id;"))
   (with-db-connection db
     (exec-query/bind db "UPDATE Evaluations SET status =
 " status " WHERE id = " eval-id ";")))
+
+(define (db-set-evaluation-status/fail-safe eval-id spec status)
+  "Like 'db-set-evaluation-status', but catch errors that might occur for
+example of SPEC was deleted from the database in the meantime."
+  (catch 'psql-query-error
+    (lambda ()
+      (db-set-evaluation-status eval-id status))
+    (lambda (key . args)
+      (log-error "failed to update evaluation ~a of \
+jobset '~a': ~s"
+                 eval-id (specification-name spec))
+      #f)))
 
 (define (db-set-evaluation-time eval-id)
   (define now

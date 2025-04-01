@@ -684,8 +684,8 @@ Return a list of jobs that are associated to EVAL-ID."
                    ;; otherwise, suppose that data read from port are
                    ;; correct and keep things going.
                    ((? eof-object?)
-                    (db-set-evaluation-status eval-id
-                                              (evaluation-status failed))
+                    (db-set-evaluation-status/fail-safe eval-id spec
+                                                        (evaluation-status failed))
                     #f)
                    (_ #t))))
     (close-port (cdr log-pipe))
@@ -715,9 +715,10 @@ evaluation ID before the evaluation is started."
                     ;; Include possible channel dependencies
                     (channels channels)))
          (checkouttime (time-second (current-time time-utc)))
-         (eval-id (db-add-evaluation (specification-name spec) instances
-                                     #:timestamp timestamp
-                                     #:checkouttime checkouttime)))
+         (eval-id (db-add-evaluation/fail-safe (specification-name spec)
+                                               instances
+                                               #:timestamp timestamp
+                                               #:checkouttime checkouttime)))
 
     (and eval-id
          (guard (c ((evaluation-error? c)
@@ -771,8 +772,8 @@ evaluation ID before the evaluation is started."
                      (derivations (map build-derivation builds)))
                 (log-info "evaluation ~a of jobset '~a' registered ~a builds"
                           eval-id (specification-name spec) (length builds))
-                (db-set-evaluation-status eval-id
-                                          (evaluation-status succeeded))
+                (db-set-evaluation-status/fail-safe eval-id spec
+                                                    (evaluation-status succeeded))
 
                 ;; Register a GC root for each derivation so that they are not
                 ;; garbage collected before getting built.
