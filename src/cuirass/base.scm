@@ -1057,6 +1057,24 @@ POLLING-PERIOD seconds."
                            `(new-event (jobset-updated ,spec)))
               (put-message monitor `(update-spec ,spec)))))
          (loop registry))
+        (`(unregister ,name ,reply)
+         (match (vhash-assq name registry)
+           (#f
+            (log-debug "attempt to unregister non-existent spec '~s'" name)
+            (put-message reply #f)
+            (loop registry))
+           ((_ . monitor)
+            (log-info "unregistering spec '~a'" name)
+            (let ((removed (db-remove-specification name)))
+              (unless (zero? removed)
+                ;; Remove metrics associated with NAME so that they do not
+                ;; accumulate on the /metrics page, in particular with
+                ;; transient specs for merge requests.
+                (db-remove-specification-metrics name)))
+            (put-message reply monitor)
+            (put-message event-log
+                         `(new-event (jobset-removed ,name)))
+            (loop (vhash-delq name registry)))))
         (`(register ,spec)
          (match (vhash-assq (specification-name spec) registry)
            (#f
@@ -1104,25 +1122,29 @@ monitoring actor for each 'register' message it receives."
 'spawn-jobset-registry'."
   (put-message registry `(register ,spec)))
 
+(define (unregister-jobset registry name)
+  "Unregister NAME from REGISTRY.  Return the monitor of the jobset that was
+just removed, or #f if no such jobset was found (it is up to the caller to
+send a 'terminate message to that jobset monitor)."
+  (let ((reply (make-channel)))
+    (put-message registry `(unregister ,name ,reply))
+    (get-message reply)))
+
 (define* (update-jobset registry spec)
   "Update SPEC, so far known under FORMER-NAME, in REGISTRY."
   (put-message registry `(update ,spec)))
 
 (define (remove-jobset registry spec)
-  "Terminate the jobset monitor of SPEC, a symbol, and remove it from the
-database."
-  (match (lookup-jobset registry spec)
+  "Atomically terminate the jobset monitor of SPEC, a symbol, and remove it from
+the database and from REGISTRY.  Return #f if SPEC could not be found."
+  (match (unregister-jobset registry spec)
     (#f
-     (log-warning "attempt to remove non-existent jobset '~a'" spec))
+     (log-warning "attempt to remove non-existent jobset '~a'" spec)
+     #f)
     (jobset
-     (put-message jobset 'terminate)))
-  (let ((removed (db-remove-specification spec)))
-    (unless (zero? removed)
-      ;; Remove metrics associated with SPEC so that they do not accumulate on
-      ;; the /metrics page, in particular with transient specs for merge
-      ;; requests.
-      (db-remove-specification-metrics spec))
-    removed))
+     (log-info "terminating jobset '~a'" spec)
+     (put-message jobset 'terminate)
+     #t)))
 
 
 ;;;

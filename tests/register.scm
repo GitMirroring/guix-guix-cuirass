@@ -1,5 +1,5 @@
 ;;; register.scm -- test the 'cuirass register' process
-;;; Copyright © 2024 Ludovic Courtès <ludo@gnu.org>
+;;; Copyright © 2024-2025 Ludovic Courtès <ludo@gnu.org>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -100,7 +100,13 @@
    (begin
      (write '(remove-jobset random) %client-socket)
      (match (read %client-socket)
-       (('reply 1) #t))
+       (('reply #t) #t))
+
+     ;; Check that the jobset has been removed both from the registry and from
+     ;; the database.
+     (write '(active-jobset? random) %client-socket)
+     (match (read %client-socket)
+       (('reply #f) #t))
      (db-get-specifications)))
 
  (test-equal "process terminated"
