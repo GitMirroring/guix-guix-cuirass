@@ -1,5 +1,6 @@
 ;;; parameters.scm -- Cuirass parameters.
 ;;; Copyright © 2021 Mathieu Othacehe <othacehe@gnu.org>
+;;; Copyright © 2025 Romain Garbage <romain.garbage@inria.fr>
 ;;;
 ;;; This file is part of Cuirass.
 ;;;
@@ -29,7 +30,9 @@
 
             %mastodon-instance-name
             %mastodon-instance-url
-            %mastodon-instance-token))
+            %mastodon-instance-token
+
+            %forgejo-notification-type))
 
 ;; This variable is looked up by 'mu-message-send'.
 (define-public mu-debug 0)
@@ -71,3 +74,7 @@
 ;; The token used to authenticate on the Mastodon instance.
 (define %mastodon-instance-token
   (make-parameter #f))
+
+;; The type of notification to send to a Forgejo server.
+(define %forgejo-notification-type
+  (make-parameter 'update-pull-request-body))

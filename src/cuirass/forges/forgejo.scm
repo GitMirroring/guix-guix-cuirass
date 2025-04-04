@@ -384,16 +384,17 @@ CONTENT, a string. Returns the content of the updated pull-request body."
 ;;; Forgejo specific handler of the forge-notification-service agent.
 ;;;
 
-(define* (forgejo-handle-notification spec
-                                      #:key
-                                      (jobset-created #f)
-                                      (evaluation-started #f)
-                                      (evaluation-succeeded #f)
-                                      (evaluation-failed #f)
-                                      (build-results #f))
-  "Send notifications to a Forgejo instance. SPEC is a specification record,
-JOBSET-CREATED is a boolean, EVALUATION-STARTED, EVALUATION-SUCCEEDED and
-EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
+(define* (forgejo-notification-in-pull-request-body spec
+                                                    #:key
+                                                    (jobset-created #f)
+                                                    (evaluation-started #f)
+                                                    (evaluation-succeeded #f)
+                                                    (evaluation-failed #f)
+                                                    (build-results #f))
+  "Notify a Forgejo instance of a status change by editing the pull request main
+message. SPEC is a specification record, JOBSET-CREATED is a boolean,
+EVALUATION-STARTED, EVALUATION-SUCCEEDED and EVALUATION-FAILED are numbers and
+BUILD-RESULTS is a list of build records."
   (log-info "preparing Forgejo notification for spec '~a'"
             (specification-name spec))
 
@@ -454,3 +455,25 @@ EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
     ;; XXX: Raise an error when no message has been generated?
     (when message
       (update-forgejo-pull-request-from-spec spec message))))
+
+(define* (forgejo-handle-notification spec
+                                      #:key
+                                      (jobset-created #f)
+                                      (evaluation-started #f)
+                                      (evaluation-succeeded #f)
+                                      (evaluation-failed #f)
+                                      (build-results #f))
+  "Send notifications to a Forgejo instance. SPEC is a specification record,
+JOBSET-CREATED is a boolean, EVALUATION-STARTED, EVALUATION-SUCCEEDED and
+EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
+  (match (%forgejo-notification-type)
+    ('update-pull-request-body
+     (forgejo-notification-in-pull-request-body spec
+                                                #:jobset-created jobset-created
+                                                #:evaluation-started evaluation-started
+                                                #:evaluation-succeeded evaluation-succeeded
+                                                #:evaluation-failed evaluation-failed
+                                                #:build-results build-results))
+    (type
+     (log-error "forgejo-handle-notification: unsupported notification type ~a"
+                type))))
