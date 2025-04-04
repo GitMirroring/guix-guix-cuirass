@@ -355,17 +355,17 @@ updating the database accordingly."
          (begin
            (log-info "build succeeded: '~a'" drv)
            (set-build-successful! drv)
-           (register-gc-roots drv)
            (put-message event-log
-                        `(new-event (derivation-built ,drv ,(build-status succeeded)))))
+                        `(new-event (derivation-built ,drv ,(build-status succeeded))))
+           (register-gc-roots drv))
          (log-warning "bogus build-succeeded event for '~a'" drv)))
     (('build-failed drv _ ...)
      (if (valid? drv)
-         (begin
+         (let ((ret (db-update-build-status! drv (build-status failed))))
            (log-info "build failed: '~a'" drv)
-           (db-update-build-status! drv (build-status failed))
            (put-message event-log
-                        `(new-event (derivation-built ,drv ,(build-status failed)))))
+                        `(new-event (derivation-built ,drv ,(build-status failed))))
+           ret)
          (log-warning "bogus build-failed event for '~a'" drv)))
     (('substituter-started item _ ...)
      (log-debug "substituter started: '~a'" item))
