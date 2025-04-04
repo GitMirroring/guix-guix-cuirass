@@ -689,13 +689,18 @@ Return a list of jobs that are associated to EVAL-ID."
                     #f)
                    (_ #t))))
     (close-port (cdr log-pipe))
-    (let ((spec-name (specification-name spec))
-          (status (close-pipe port)))
+    (let* ((spec-name (specification-name spec))
+           (status (close-pipe port))
+           (eval-status (if (and (zero? status) result)
+                            (evaluation-status succeeded)
+                            (evaluation-status failed))))
+      (db-set-evaluation-status/fail-safe eval-id spec eval-status)
       (put-message event-log
                    `(new-event (evaluation-completed ,eval-id
                                                      ,spec
-                                                     ,status)))
-      (if (and (zero? status) result)
+                                                     ,eval-status)))
+      (if (= (evaluation-status succeeded)
+             eval-status)
           (log-info "evaluation ~a for '~a' completed" eval-id spec-name)
           (begin
             (log-info "evaluation ~a for '~a' failed" eval-id spec-name)
@@ -772,8 +777,6 @@ evaluation ID before the evaluation is started."
                      (derivations (map build-derivation builds)))
                 (log-info "evaluation ~a of jobset '~a' registered ~a builds"
                           eval-id (specification-name spec) (length builds))
-                (db-set-evaluation-status/fail-safe eval-id spec
-                                                    (evaluation-status succeeded))
 
                 ;; Register a GC root for each derivation so that they are not
                 ;; garbage collected before getting built.
