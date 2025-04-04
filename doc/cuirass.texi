@@ -393,6 +393,17 @@ The URL of the Mastodon instance.
 @item @code{%mastodon-instance-token} (default: @code{#f})
 The token used to authenticate on the Mastodon instance.
 
+@item @code{%forgejo-notification-type} (default: @code{'create-review})
+The way to notify the Forgejo servers of pull request results.
+
+Possible values are:
+@table @code
+@item @code{'update-pull-request-body}
+Update the main message of the pull request.
+
+@item @code{'create-review}
+Create a review message in the pull request discussion.
+@end table
 @end table
 @end deftp
 

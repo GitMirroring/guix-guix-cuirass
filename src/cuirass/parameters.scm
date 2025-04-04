@@ -77,4 +77,4 @@
 
 ;; The type of notification to send to a Forgejo server.
 (define %forgejo-notification-type
-  (make-parameter 'update-pull-request-body))
+  (make-parameter 'create-review))
