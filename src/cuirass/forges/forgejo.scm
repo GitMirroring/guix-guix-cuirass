@@ -389,7 +389,8 @@ EVALUATION-FAILED are numbers and BUILD-RESULTS is a list of build records."
                                     evaluation-id cuirass-url evaluation-id
                                     name cuirass-url name))
                            (succeeded-builds (filter-map (lambda (build)
-                                                           (and (eq? 0 (build-current-status build))
+                                                           (and (= (build-status succeeded)
+                                                                   (build-current-status build))
                                                                 (build-nix-name build)))
                                                          build-results))
                            (failed-builds (filter-map (lambda (build)
