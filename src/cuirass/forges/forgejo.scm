@@ -241,6 +241,8 @@ METHOD. Returns the body of the response as a Guile object."
                       (condition
                        (&forgejo-invalid-response-error
                         (headers (response-headers response)))))))))
+    (log-info "Forgejo request: ~a ~a -> ~a"
+              method (uri->string uri) (response-code response))
     (json-string->scm
      (bytevector->string response-body charset))))
 
