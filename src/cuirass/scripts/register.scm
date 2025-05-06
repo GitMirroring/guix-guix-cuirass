@@ -141,14 +141,10 @@ accepting incoming connections."
             ;; Note: The protocol is bare-bones and unversioned; the 'cuirass'
             ;; processes are meant to be upgraded in lockstep.
             (match command
-              (`(register-jobset ,name)
-               (match (db-get-specification name)
-                 (#f
-                  (log-warning "requested spec '~a' not found" name)
-                  (write '(reply #f) socket))
-                 (spec
-                  (register-jobset registry spec)
-                  (write '(reply #t) socket))))
+              (`(register-jobset ,sexp)
+               (let ((spec (sexp->specification sexp)))
+                 (register-jobset registry spec)
+                 (write '(reply #t) socket)))
               (`(update-jobset ,sexp)
                (let* ((spec (sexp->specification sexp))
                       (name (specification-name spec))

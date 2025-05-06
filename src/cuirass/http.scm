@@ -739,11 +739,8 @@ return DEFAULT."
                   ;; New merge request.
                   ((or "open" "reopen")
                    (if (not (db-get-specification (specification-name spec)))
-                       (begin
-                         (db-add-or-update-specification spec)
-
-                         (unless (call-bridge `(register-jobset ,(specification-name spec))
-                                              bridge)
+                       (let ((sexp (specification->sexp spec)))
+                         (unless (call-bridge `(register-jobset ,sexp) bridge)
                            (log-warning
                             "cannot notify bridge of the addition of jobset '~a'"
                             (specification-name spec)))
@@ -808,11 +805,8 @@ return DEFAULT."
                   ;; New pull request.
                   ((or 'opened 'reopened)
                    (if (not (db-get-specification spec-name))
-                       (begin
-                         (db-add-or-update-specification spec)
-
-                         (unless (call-bridge `(register-jobset ,spec-name)
-                                              bridge)
+                       (let ((sexp (specification->sexp spec)))
+                         (unless (call-bridge `(register-jobset ,sexp) bridge)
                            (log-warning
                             "cannot notify bridge of the addition of jobset '~a'"
                             spec-name))
@@ -871,11 +865,8 @@ return DEFAULT."
                    ,(format #f "Specification ~a already exists" name))
              '())
             #:code 400)
-           (begin
-             (db-add-or-update-specification spec)
-
-             (unless (call-bridge `(register-jobset ,(specification-name spec))
-                                  bridge)
+           (let ((sexp (specification->sexp spec)))
+             (unless (call-bridge `(register-jobset ,sexp) bridge)
                (log-warning
                 "cannot notify bridge of the addition of jobset '~a'"
                 (specification-name spec)))

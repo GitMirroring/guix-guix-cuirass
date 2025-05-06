@@ -1093,6 +1093,7 @@ POLLING-PERIOD seconds."
                                                   #:event-log event-log))
                    (name (specification-name spec)))
               (log-info "registering new jobset '~a'" name)
+              (db-add-or-update-specification spec)
               (put-message event-log
                            `(new-event (jobset-registered ,spec)))
               (loop (vhash-consq name monitor
