@@ -1056,9 +1056,10 @@ POLLING-PERIOD seconds."
              (#f
               (log-error "cannot update non-existent spec '~s'" name))
              ((_ . monitor)
+              (db-add-or-update-specification spec)
+              (put-message monitor `(update-spec ,spec))
               (put-message event-log
-                           `(new-event (jobset-updated ,spec)))
-              (put-message monitor `(update-spec ,spec)))))
+                           `(new-event (jobset-updated ,spec))))))
          (loop registry))
         (`(unregister ,name ,reply)
          (match (vhash-assq name registry)

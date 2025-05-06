@@ -895,14 +895,12 @@ return DEFAULT."
        ;; XXX: It is not possible yet to edit build outputs and notifications
        ;; using the web interface.  Use the outputs and notifications from the
        ;; existing specification.
-
-       (db-add-or-update-specification
-        (specification
-         (inherit spec)
-         (build-outputs old-outputs)
-         (notifications old-notifications)))
-
-       (unless (call-bridge `(update-jobset ,name)
+       (unless (call-bridge `(update-jobset
+                              ,(specification->sexp
+                                (specification
+                                 (inherit spec)
+                                 (build-outputs old-outputs)
+                                 (notifications old-notifications))))
                             bridge)
          (log-error "cannot notify bridge of modification of jobset '~a'"
                     name))

@@ -149,9 +149,11 @@ accepting incoming connections."
                  (spec
                   (register-jobset registry spec)
                   (write '(reply #t) socket))))
-              (`(update-jobset ,name)
-               (let ((spec (db-get-specification name)))
-                 (if spec
+              (`(update-jobset ,sexp)
+               (let* ((spec (sexp->specification sexp))
+                      (name (specification-name spec))
+                      (old-spec (db-get-specification name)))
+                 (if old-spec
                      (begin
                        (update-jobset registry spec)
                        (write '(reply #t) socket))
