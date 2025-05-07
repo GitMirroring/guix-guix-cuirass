@@ -42,6 +42,7 @@
     \"pull_request\": {
       \"number\": 1,
       \"state\": \"open\",
+      \"draft\": false,
       \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
       \"body\": \"Some content.\",
       \"base\": {
@@ -106,6 +107,7 @@
     \"state\": \"open\",
     \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
     \"body\": \"Some content.\",
+    \"draft\": false,
     \"base\": {
       \"label\": \"base-label\",
       \"ref\": \"base-branch\",
@@ -171,6 +173,7 @@
     \"number\": 1,
     \"state\": \"open\",
     \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
+    \"draft\": false,
     \"body\": \"Some content.\\nNew content.\",
     \"base\": {
       \"label\": \"base-label\",

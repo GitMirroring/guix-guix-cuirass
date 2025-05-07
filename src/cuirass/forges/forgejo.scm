@@ -111,6 +111,7 @@
            json->forgejo-repository-reference)
   (head    forgejo-pull-request-head "head"
            json->forgejo-repository-reference)
+  (draft?  forgejo-pull-request-draft? "draft")
   (body    forgejo-pull-request-body))
 
 ;; This mapping is used to define various JSON objects such as "base" or
@@ -172,6 +173,7 @@
      (priority priority)
      (period period)
      (systems systems)
+     (is-active? (not (forgejo-pull-request-draft? pull-request)))
      (properties
       (let ((repository (forgejo-repository-reference-repository
                          (forgejo-pull-request-base pull-request))))

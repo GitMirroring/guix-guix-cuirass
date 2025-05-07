@@ -155,6 +155,7 @@
     \"pull_request\": {
       \"number\": 1,
       \"state\": \"open\",
+      \"draft\": false,
       \"url\": \"https://forgejo.instance.test/base-repo/pulls/1\",
       \"base\": {
         \"label\": \"base-label\",
@@ -192,6 +193,7 @@
     \"pull_request\": {
       \"number\": 1,
       \"state\": \"closed\",
+      \"draft\": false,
       \"base\": {
         \"label\": \"base-label\",
         \"ref\": \"base-branch\",
