@@ -135,6 +135,8 @@ Return the socket on success and #f on failure."
           (specification-priority spec2))
        (= (specification-period spec1)
           (specification-period spec2))
+       (equal? (specification-is-active? spec1)
+               (specification-is-active? spec2))
        (equal? (specification-systems spec1)
                (specification-systems spec2))
        (equal? (map channel-name
