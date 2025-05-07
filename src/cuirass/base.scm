@@ -963,6 +963,7 @@ notification subscriptions."
                  (perform-update))
                 (`(update-spec ,spec)
                  (log-info "updating spec of jobset '~a'" name)
+                 (db-add-or-update-specification spec)
                  (loop spec last-updates))
                 (`(active? ,reply)
                  (put-message reply #t)
@@ -985,6 +986,7 @@ notification subscriptions."
           (match (get-message channel)            ;currently inactive
             (`(update-spec ,spec)
              (log-info "updating spec of inactive jobset '~a'" name)
+             (db-add-or-update-specification spec)
              (loop spec last-updates))
             (`(active? ,reply)
              (put-message reply #f)
