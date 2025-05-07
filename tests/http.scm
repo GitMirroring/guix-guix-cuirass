@@ -104,6 +104,7 @@
         \"action\": \"open\",
         \"merge_status\": \"can_be_merged\",
         \"iid\": 1,
+        \"draft\": false,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",
@@ -129,6 +130,7 @@
         \"action\": \"close\",
         \"merge_status\": \"can_be_merged\",
         \"iid\": 1,
+        \"draft\": false,
         \"source_branch\": \"test-branch\",
         \"source\": {
             \"git_http_url\": \"https://gitlab.instance.test/source-repo/fork-name.git\",

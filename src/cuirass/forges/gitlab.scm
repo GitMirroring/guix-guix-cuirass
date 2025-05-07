@@ -69,6 +69,7 @@
                    json->gitlab-project)
   (id              gitlab-merge-request-id "iid")
   (url             gitlab-merge-request-url)
+  (draft?          gitlab-merge-request-draft? "draft")
   (cuirass-options gitlab-merge-request-cuirass-options "cuirass"
                    (lambda (v)
                      (if (unspecified? v)
@@ -143,6 +144,7 @@
      (priority priority)
      (period period)
      (systems systems)
+     (is-active? (not (gitlab-merge-request-draft? merge-request)))
      (properties
       (let ((target (gitlab-merge-request-target merge-request)))
         `((forge-type . gitlab)
