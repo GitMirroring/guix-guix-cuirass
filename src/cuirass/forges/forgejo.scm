@@ -313,7 +313,7 @@ JSON. Returns the content of the updated pull-request."
   "Creates a pull request review for the pull request identified by
 PULL-REQUEST-INDEX containing the message REVIEW-MESSAGE, a string, and the
 status REVIEW-STATUS, a symbol that can be either 'COMMENT, 'APPROVED or
-'REQUEST-CHANGES. Returns the review ID, a number."
+'REQUEST_CHANGES. Returns the review ID, a number."
   (unless (forgejo-valid-review-state? review-state)
     (raise
      (condition
@@ -321,10 +321,10 @@ status REVIEW-STATUS, a symbol that can be either 'COMMENT, 'APPROVED or
        (message (format #f
                         "forgejo-api-pull-request-create-review: ~a is not a valid review state"
                         review-state))))))
-  (let* ((body (scm->json-string `((body . ,review-message)
-                                   (comments . ())
-                                   (commit_id . "")
-                                   (event . ,review-state))))
+  (let* ((body `((body . ,review-message)
+                 (comments . ())
+                 (commit_id . "")
+                 (event . ,review-state)))
          (response (forgejo-request server
                                     (api-build-endpoint
                                      (format #f "/repos/~a/~a/pulls/~a/reviews"
