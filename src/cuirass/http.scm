@@ -833,12 +833,12 @@ return DEFAULT."
                   ;; Pull request is updated.
                   ('synchronized
                    (if (db-get-specification spec-name)
-                       (if (call-bridge `(trigger-jobset ,(specification-name spec))
-                                        bridge)
+                       (if (call-bridge `(update-jobset ,(specification-name spec))
+                                          bridge)
                            (respond-json (scm->json-string `((jobset . ,spec-name))))
                            (begin
-                             (log-warning "evaluation hook disabled")
-                             (respond-json-with-error 400 "Evaluation hook disabled.")))
+                             (log-error "unable to update specification ~a" spec-name)
+                             (respond-json-with-error 400 "Unable to update specification.")))
                        (respond-json-with-error 404 "Jobset not found.")))
                   ;; Other action where nothing is done.
                   (_
