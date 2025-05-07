@@ -767,22 +767,20 @@ return DEFAULT."
                          (begin
                            (log-warning "cannot find jobset '~a'" spec-name)
                            (respond-json-with-error 404 "Jobset not found.")))))
-                  ;; A lot of things can trigger an "update" action. For now they are all
-                  ;; treated the same way: the jobset is reevaluated.
                   ;; XXX: Copied and adapted from "/jobset/<spec>/hook/evaluate.
                   ("update"
                    (let ((spec-name (specification-name spec)))
                      (if (db-get-specification spec-name)
-                         (if (call-bridge `(trigger-jobset ,(specification-name spec))
+                         (if (call-bridge `(update-jobset ,(specification-name spec))
                                           bridge)
                              (respond-json (scm->json-string `((jobset . ,spec-name))))
                              (begin
-                               (log-warning "evaluation hook disabled")
-                               (respond-json-with-error 400 "Evaluation hook disabled.")))
+                               (log-error "unable to update specification ~a" spec-name)
+                               (respond-json-with-error 400 "Unable to update specification")))
                          (respond-json-with-error 404 "Jobset not found."))))
                   (action (log-warning
-                         "Handling of action '~a' not implemented"
-                         action)))))
+                           "Handling of action '~a' not implemented"
+                           action)))))
              (event-type (respond-json-with-error 400 (format #f "Event type \"~a\" not supported." event-type))))
            (respond-json-with-error 400 "This API only supports JSON."))))
 
