@@ -771,7 +771,7 @@ return DEFAULT."
                   ("update"
                    (let ((spec-name (specification-name spec)))
                      (if (db-get-specification spec-name)
-                         (if (call-bridge `(update-jobset ,(specification-name spec))
+                         (if (call-bridge `(update-jobset ,(specification->sexp spec))
                                           bridge)
                              (respond-json (scm->json-string `((jobset . ,spec-name))))
                              (begin
@@ -833,7 +833,7 @@ return DEFAULT."
                   ;; Pull request is updated.
                   ('synchronized
                    (if (db-get-specification spec-name)
-                       (if (call-bridge `(update-jobset ,(specification-name spec))
+                       (if (call-bridge `(update-jobset ,(specification->sexp spec))
                                           bridge)
                            (respond-json (scm->json-string `((jobset . ,spec-name))))
                            (begin
