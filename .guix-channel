@@ -3,4 +3,4 @@
 (channel
   (version 0)
   (directory "build-aux/guix")
-  (url "https://codeberg.org/guix/guix-cuirass.git")) ;the primary URL
+  (url "https://codeberg.org/guix/cuirass.git")) ;the primary URL
